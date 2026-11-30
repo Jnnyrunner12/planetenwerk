@@ -1,0 +1,17 @@
+{
+  "name": "Planetenwerk",
+  "short_name": "Planetenwerk",
+  "description": "Aufbau- und Eroberungsspiel auf einem rostroten Planeten.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1a0e0b",
+  "theme_color": "#1a0e0b",
+  "lang": "de",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
