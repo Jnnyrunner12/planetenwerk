@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1a0e0b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Planetenwerk</title>
@@ -1302,7 +1304,8 @@ function demoState(){const D=fresh(),now=Date.now(),s1=1,s2=secNb(1).find(x=>x>=
   D.cab={};for(const i of[...CELLS[0],...CELLS[s1]])if(D.m[i]!=='fels'&&i!==BASE)D.cab[i]=1;
   D.raid={s:s2,n:300,t:tgt,start:now,end:now+40000};D.nextRaid=now+30*60000;D.t=now;return D}
 function openMenu(){
-  save();let h=`<h2>Spielstand sichern</h2><p class="sm">Kopiert deinen aktuellen Spielstand als Code. Den kannst du in einer anderen Version des Spiels (z. B. der App) wieder einfügen.</p><div class="btns"><button class="btn sec" data-a="exp">Code kopieren</button><button class="btn sec" data-a="imp">Code einfügen</button></div><div id="xbox"></div>`;
+  save();let h=(!/claude\.ai$/.test(location.hostname)&&!isApp())?`<h2>Als App installieren</h2><p class="sm">Legt Planetenwerk mit eigenem Icon in deine App-Liste. Startet im Vollbild und läuft offline.</p><div class="btns"><button class="btn" data-a="inst">📲 App installieren</button></div><div id="ibox"></div>`:'';
+  h+=`<h2${h?' style="margin-top:16px"':''}>Spielstand sichern</h2><p class="sm">Kopiert deinen aktuellen Spielstand als Code. Den kannst du in einer anderen Version des Spiels (z. B. der App) wieder einfügen.</p><div class="btns"><button class="btn sec" data-a="exp">Code kopieren</button><button class="btn sec" data-a="imp">Code einfügen</button></div><div id="xbox"></div>`;
   h+=`<h2 style="margin-top:16px">Testkampf</h2><p class="sm">Fertige Szene in Spielstand 3 (wird überschrieben): 300 gegnerische Drohnen greifen an, 14 Raketenwerfer und 2 Raketenschilde wehren ab. Die Karte springt direkt zum Kampf.</p><div class="btns"><button class="btn" data-a="demo">▶ Testkampf starten</button></div>`;h+='<h2 style="margin-top:16px">Spielstände</h2><p class="sm">Du hast 3 Speicherplätze. Jeder speichert automatisch.</p>';
   for(let n=1;n<=NSLOT;n++){const d=n===cur?S:readSlot(n);
     h+=`<div class="slot${n===cur?' cur':''}"><b>Spielstand ${n}</b>${n===cur?' <span class="tag" style="background:#3fd6c433;color:#3fd6c4">Spielst du gerade</span>':''}<br><span class="sm">${d?`${Math.round(d.owned.length/NREG*100)}% erobert · Aufgabe ${Math.min(d.q+1,Q.length)} von ${Q.length} · ${ago(d.t)}`:'Leer'}</span><div class="btns">`;
@@ -1412,6 +1415,7 @@ sheetEl.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)
   if(act==='atk'){attack(+a.dataset.s,+a.dataset.n);closeSheet();return}
   if(act==='claim'){const s=+a.dataset.s,c=unlockCost(S.owned.length);if(has(c)&&S.owned.length<BASEL.reg[bl()]){pay(c);SND.play('claim');S.owned.push(s);closeSheet();toast(SECT[s]+' gehört jetzt dir!');refresh();save()}return}
   const n=+a.dataset.n,w=a.dataset.w;
+  if(act==='inst'){if(instEv){instEv.prompt();instEv.userChoice.then(c=>{if(c.outcome==='accepted')closeSheet()});instEv=null}else $('ibox').innerHTML='<p class="sm">Dein Browser bietet die Installation gerade nicht direkt an. So geht es von Hand: In <b>Chrome</b> oben rechts auf <b>⋮</b> tippen → <b>„App installieren“</b> oder <b>„Zum Startbildschirm hinzufügen“</b>. Wichtig: Die Seite muss in Chrome selbst offen sein, nicht in einer anderen App (z. B. WhatsApp oder Claude), die nur eine Vorschau zeigt.</p>';return}
   if(act==='exp'){save();const code='PW1:'+btoa(unescape(encodeURIComponent(JSON.stringify(S))));const box=$('xbox');box.innerHTML=`<p class="sm">Dein Code (${Math.round(code.length/1024)} KB). Er wurde kopiert, falls dein Browser das erlaubt. Sonst: ins Feld tippen, alles markieren, kopieren.</p><textarea id="xcode" readonly style="width:100%;height:90px;background:#1f110d;color:var(--ink);border:1px solid var(--line);border-radius:10px;font-size:11px"></textarea>`;$('xcode').value=code;try{navigator.clipboard.writeText(code).then(()=>toast('Spielstand-Code kopiert!'),()=>{})}catch(e){}return}
   if(act==='imp'){$('xbox').innerHTML=`<p class="sm">Code hier einfügen. Er ersetzt den Spielstand ${cur}.</p><textarea id="xin" style="width:100%;height:90px;background:#1f110d;color:var(--ink);border:1px solid var(--line);border-radius:10px;font-size:11px"></textarea><div class="btns"><button class="btn dan" data-a="imp2">Spielstand ${cur} ersetzen</button></div>`;return}
   if(act==='imp2'){try{const t=($('xin').value||'').trim().replace(/^PW1:/,''),o=JSON.parse(decodeURIComponent(escape(atob(t))));if(!o||!o.b||!o.m||!o.owned)throw 0;localStorage.setItem(sk(cur),JSON.stringify(o));S=null;openSlot(cur,true);toast('Spielstand geladen!')}catch(e){toast('Der Code ist ungültig. Bitte komplett kopieren.')}return}
@@ -1730,8 +1734,10 @@ addEventListener('resize',fit);
    if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(d0)mapEl.style.transform='scale('+(want/t0)+')'})},{passive:false});
  wrapEl.addEventListener('touchend',e=>{if(e.touches.length<2)end()},{passive:true});wrapEl.addEventListener('touchcancel',end,{passive:true});}
 
-if(!/claude\.ai$/.test(location.hostname)&&location.protocol==='https:'){try{const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.appendChild(l);const a=document.createElement('link');a.rel='apple-touch-icon';a.href='icon-192.png';document.head.appendChild(a);
+if(!/claude\.ai$/.test(location.hostname)&&(location.protocol==='https:'||location.hostname==='localhost')){try{
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(reg=>{reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)toast('Neue Version geladen! Beim nächsten Start ist sie aktiv.')})})}).catch(()=>{})}catch(e){}}
+let instEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});addEventListener('appinstalled',()=>{instEv=null;toast('Planetenwerk ist installiert! Du findest es jetzt in deiner App-Liste.')});
+const isApp=()=>matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
 try{GFX.build()}catch(e){}try{BLD.build()}catch(e){}try{ITM.build()}catch(e){}
 initSlots();S=null;openSlot(cur,true);setTs(ts);fit();home();setTimeout(()=>{fit();home()},300);
 let last=performance.now(),acc=0,uiT=0,saveT=0,rotT=0,rotA=0;
