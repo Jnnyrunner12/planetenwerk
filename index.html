@@ -1062,6 +1062,8 @@ function sidePull(i,b){
     if((m.in[k]||0)<CAP*d.in[k]){m.in[k]=(m.in[k]||0)+1;b.it=null;return true}}
   return false}
 function step(dt,count){
+  if(!S.raid&&!S.graid&&!S.erk){for(const k in S.b){const b=S.b[k];if(b.hp!=null&&b.k!=='mauer'){b.hp+=dt*2;if(b.hp>=bMax(b))delete b.hp}}}
+  for(const k in S.e||{}){const e=S.e[k];if(e.hp!=null&&!(S.atk&&S.atk.s===e.s)){e.hp+=dt;if(e.hp>=eMax(e))delete e.hp}}
   for(const k in S.b){const b=S.b[k];if(b.k==='sammler')b.s=pw(+k)?'':'nopow';
     if(b.k==='ausgeber'&&S.owned.includes(REG[+k])){b.o=b.o||[];if(!pw(+k)){b.s='nopow';continue}if(!b.item){b.s='paused';continue}if(!nxt.has(+k)){b.s='nocon';continue}
       if(!(S.inv[b.item]>0)){b.s='wait';continue}b.s='ok';b.tm=(b.tm||0)+dt;if(b.tm>=.6/(b.l||1)&&b.o.length<CAP){b.tm=0;S.inv[b.item]--;b.o.push(b.item)}}}
@@ -1527,6 +1529,14 @@ function raidPlan(r){if(fxPlan&&fxPlan.key===r.start+':'+r.t)return fxPlan;
       for(const k of vic){gone.add(k);killT[k]=hit}
       if(u.kind===0){rkS--;rkU++}else{shS--;shU++}u.nx=tm+u.cd*1000;shots.push({from:up,tf:tm,fly:u.fly,kind:u.kind,j:shots.length,to:hp,tid:best})}}
   return fxPlan={key:r.start+':'+r.t,SWP,shots,killT,K:gone.size,rkU,shU,tcr:Math.min(tcr,r.end-2500)}}
+// Lebenspunkte von Gebäuden: deine (S.b) und gegnerische (S.e). Treffer durch Drohnen ziehen ab, bei 0 ist das Gebäude zerstört.
+const bMax=b=>b.k==='basis'?400:60+40*(b.l||1),eMax=e=>({etur:60,ekas:80,ehq:150})[e.k]||80,EDMG={etur:6,ekas:8,ehq:12};
+function hitB(s){const P=s.bp||[0,0];
+  if(s.bt===-1){const b=S.b[s.bi];if(!b||!S.owned.includes(REG[s.bi]))return;b.hp=(b.hp??bMax(b))-1;
+    if(b.hp<=0){if(b.k==='basis'){b.hp=1;return}const nm=B[b.k]?B[b.k].n:'Gebäude';fxGD.push({x:P[0],y:P[1],t:Date.now(),big:1});fxScorch.push({x:P[0],y:P[1],t:Date.now(),r:.6});delete S.b[s.bi];refresh();save();toast(nm+' wurde von gegnerischen Drohnen zerstört!')}}
+  else if(s.bt===-2&&S.e){const e=S.e[s.bi];if(!e)return;e.hp=(e.hp??eMax(e))-1;
+    if(e.hp<=0){fxGD.push({x:P[0],y:P[1],t:Date.now(),big:1});fxScorch.push({x:P[0],y:P[1],t:Date.now(),r:.6});delete S.e[s.bi];if(S.npc[e.s])S.npc[e.s]=Math.max(1,S.npc[e.s]-(EDMG[e.k]||6));refresh();save();
+      toast('Gegnerisches '+(e.k==='etur'?'Abwehrturm':e.k==='ekas'?'Drohnen-Silo':'Hauptquartier')+' in '+SECT[e.s]+' zerstört! Stärke jetzt '+(S.npc[e.s]||0)+'.')}}}
 function drawFx(){
   const X=fxCtx();if(!X){fxPrevT=0;setBattle(null);return}const now=Date.now();fxDt=fxPrevT?Math.min(.25,(now-fxPrevT)/1000):.05;fxPrevT=now;const t=now/1000,tick=Math.floor(now/260);let h='';
   const TM=['#3fd6c4','#ff4a5a'],lod=ts<20;
@@ -1548,11 +1558,12 @@ function drawFx(){
   // Geschosse: jeder Schuss fliegt als leuchtendes Projektil von der Drohne zum Ziel, mit Mündungsfeuer und Einschlag.
   const LC={lm:['#7ff7ea','#e8fffc',.09,10],le:['#ff7a3d','#fff0d8',.09,9],lt:['#ffd34d','#fffbe0',.13,12]};
   const line=(a,b,c,id)=>{const key=id+'@'+tick;if(fxFired.has(key))return'';fxFired.set(key,now);SND.play(c==='lm'?'laser':c==='le'?'elaser':'tower');
-    const d=Math.hypot(b[0]-a[0],b[1]-a[1]);fxShots.push({x0:a[0],y0:a[1],x1:b[0]+(hsh(tick,d*9)-.5)*.25,y1:b[1]+(hsh(tick+3,d*9)-.5)*.25,t:now,d:Math.max(.07,d/LC[c][3]),c});return''};
+    const d=Math.hypot(b[0]-a[0],b[1]-a[1]);fxShots.push({x0:a[0],y0:a[1],x1:b[0]+(hsh(tick,d*9)-.5)*.25,y1:b[1]+(hsh(tick+3,d*9)-.5)*.25,t:now,d:Math.max(.07,d/LC[c][3]),c,bt:b[3]<0&&c!=='lt'?b[3]:0,bi:b[4],bp:[b[0],b[1]]});return''};
   const drawShots=()=>{if(fxFired.size>1500){for(const[k,v]of fxFired)if(now-v>2000)fxFired.delete(k)}
     fxShots=fxShots.filter(s=>(now-s.t)/1000<s.d+.18);X.lineCap='round';
     for(const s of fxShots){const L=LC[s.c],age=(now-s.t)/1000,q=age/s.d,dx=s.x1-s.x0,dy=s.y1-s.y0,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,w=L[2];
       if(age<.07){const f=1-age/.07;X.globalAlpha=f;X.fillStyle=L[1];X.beginPath();X.arc(s.x0+ux*.18,s.y0+uy*.18,w*1.1*f+.02,0,6.283);X.fill();X.globalAlpha=.35*f;X.fillStyle=L[0];X.beginPath();X.arc(s.x0+ux*.18,s.y0+uy*.18,w*1.8*f+.02,0,6.283);X.fill();X.globalAlpha=1}
+      if(q>=1&&!s.hit){s.hit=1;if(s.bt)hitB(s)}
       if(q<1){const hx=s.x0+dx*q,hy=s.y0+dy*q,tl=Math.min(.75,len*q),tx=hx-ux*tl,ty=hy-uy*tl;
         const mx=(tx+hx)/2,my=(ty+hy)/2;X.strokeStyle=L[0];X.globalAlpha=.25;X.lineWidth=w*3.2;X.beginPath();X.moveTo(mx,my);X.lineTo(hx,hy);X.stroke();
         X.globalAlpha=.45;X.lineWidth=w*.8;X.beginPath();X.moveTo(tx,ty);X.lineTo(mx,my);X.stroke();X.globalAlpha=1;X.lineWidth=w;X.beginPath();X.moveTo(mx,my);X.lineTo(hx,hy);X.stroke();X.fillStyle=L[1];X.beginPath();X.arc(hx,hy,w*.85,0,6.283);X.fill()}
@@ -1607,7 +1618,7 @@ function drawFx(){
   const nearCone=(p,arr,r)=>{const ca=Math.cos(p[2]),sa=Math.sin(p[2]);let b=null,bd=r;for(const q of arr){const dx=q[0]-p[0],dy=q[1]-p[1],d=Math.hypot(dx,dy);if(d<=bd&&d>.05&&(dx*ca+dy*sa)/d>.7){bd=d;b=q}}return b};
   const near=(p,arr,r)=>{let b=null,bd=r;for(const q of arr){const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<=bd){bd=d;b=q}}return b};
   // Alles Gegnerische in Reichweite ist ein Ziel: deine Gebäude für gegnerische Drohnen, gegnerische Gebäude für deine
-  const myB=(S.raid||S.atk)?Object.keys(S.b).filter(k=>S.b[k].k!=='bahn'&&S.owned.includes(REG[+k])).map(k=>{const p=tcp(+k);return[p[0],p[1],0,-1]}):[],enB=(S.raid||S.atk)?Object.keys(S.e||{}).map(k=>{const p=tcp(+k);return[p[0],p[1],0,-2]}):[];
+  const myB=(S.raid||S.atk)?Object.keys(S.b).filter(k=>S.b[k].k!=='bahn'&&S.owned.includes(REG[+k])).map(k=>{const p=tcp(+k);return[p[0],p[1],0,-1,+k]}):[],enB=(S.raid||S.atk)?Object.keys(S.e||{}).map(k=>{const p=tcp(+k);return[p[0],p[1],0,-2,+k]}):[];
   if(S.atk){const a=S.atk,st=a.start||a.end-NPCT(a.s)*1000,hq=hqOf(a.s),M=Math.min(CAPD,a.n),F1=sf(Math.min(CAPD,a.n0??a.n));SWc=SW*F1;fN=M;
     const o=atkRes(a),D=Math.min(CAPD,Math.max(2,o.str)),kas=eOf(a.s,'ekas')[0],kp=kas!=null?tcp(kas):hq,eRally=rallyOf(kp,base);
     const f=now<a.end?-1:Math.min(1,(now-a.end)/FIGHT),lv=Math.round(M*o.lost/Math.max(1,a.n)),dDie=o.win?D:Math.round(D*Math.min(.8,a.n/Math.max(1,o.str)));
@@ -1720,6 +1731,8 @@ function drawFx(){
         else if(e>=ti){if(e-ti<fxDt*1.5)SND.play('launch');rkDraw(arcP(tcp(it.by),mp[0],mp[1],.8),(e-ti)/1.1,j+100,2)}}
       if(e>=T){boom(tx,ty,e-T,1,0);if(e-T<fxDt*2)fxScorch.push({x:tx,y:ty,t:now,r:.6});return}
       rkDraw(P,e/T,j,1)})}
+  for(const k in S.b){const b=S.b[k];if(b.hp!=null&&S.owned.includes(REG[+k])){const p=tcp(+k);hp(p[0],p[1],b.hp/bMax(b),1)}}
+  for(const k in S.e||{}){const e=S.e[k];if(e.hp!=null){const p=tcp(+k);hp(p[0],p[1],e.hp/eMax(e),0)}}
   drawShots();setBattle(bat);fxDrawn=X._any;
 }
 function centerOn(i){const el=mapEl.querySelector(`[data-i="${i}"]`);if(!el)return;const a=el.getBoundingClientRect(),w=wrapEl.getBoundingClientRect();wrapEl.scrollLeft+=a.left+a.width/2-(w.left+wrapEl.clientWidth/2);wrapEl.scrollTop+=a.top+a.height/2-(w.top+wrapEl.clientHeight/2)}
