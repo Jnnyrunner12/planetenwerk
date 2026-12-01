@@ -1606,6 +1606,8 @@ function drawFx(){
   const RNG=2.8,engage=(sh,tg,c,salt)=>{const pr=Math.min(.6,48/Math.max(1,sh.length));for(const q of sh){if(hsh(q[3],tick+salt)<pr){const g=nearCone(q,tg,RNG);if(g)line([q[0]+Math.cos(q[2])*.22,q[1]+Math.sin(q[2])*.22],g,c,salt+':'+q[3])}}};
   const nearCone=(p,arr,r)=>{const ca=Math.cos(p[2]),sa=Math.sin(p[2]);let b=null,bd=r;for(const q of arr){const dx=q[0]-p[0],dy=q[1]-p[1],d=Math.hypot(dx,dy);if(d<=bd&&d>.05&&(dx*ca+dy*sa)/d>.7){bd=d;b=q}}return b};
   const near=(p,arr,r)=>{let b=null,bd=r;for(const q of arr){const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<=bd){bd=d;b=q}}return b};
+  // Alles Gegnerische in Reichweite ist ein Ziel: deine Gebäude für gegnerische Drohnen, gegnerische Gebäude für deine
+  const myB=(S.raid||S.atk)?Object.keys(S.b).filter(k=>S.b[k].k!=='bahn'&&S.owned.includes(REG[+k])).map(k=>{const p=tcp(+k);return[p[0],p[1],0,-1]}):[],enB=(S.raid||S.atk)?Object.keys(S.e||{}).map(k=>{const p=tcp(+k);return[p[0],p[1],0,-2]}):[];
   if(S.atk){const a=S.atk,st=a.start||a.end-NPCT(a.s)*1000,hq=hqOf(a.s),M=Math.min(CAPD,a.n),F1=sf(Math.min(CAPD,a.n0??a.n));SWc=SW*F1;fN=M;
     const o=atkRes(a),D=Math.min(CAPD,Math.max(2,o.str)),kas=eOf(a.s,'ekas')[0],kp=kas!=null?tcp(kas):hq,eRally=rallyOf(kp,base);
     const f=now<a.end?-1:Math.min(1,(now-a.end)/FIGHT),lv=Math.round(M*o.lost/Math.max(1,a.n)),dDie=o.win?D:Math.round(D*Math.min(.8,a.n/Math.max(1,o.str)));
@@ -1636,7 +1638,7 @@ function drawFx(){
       if(f<dt){alive.push([bp[0],bp[1],ty,i]);if(f>=0)hp(bp[0],bp[1],o.win?1-f/dt:1-.55*f,0)}
       else{wreck(bp[0],bp[1],i);boom(bp[0],bp[1],(f-dt)*FIGHT/1000,1)}});
     // Jede Drohne schießt selbst, sobald ein Ziel in ihrer Reichweite ist.
-    engage(mine,foes.concat(alive),'lm',1);engage(foes,mine,'le',3);
+    engage(mine,foes.concat(alive.length?alive:[],enB.filter(q=>!eOf(a.s,'etur').concat(eOf(a.s,'ekas'),eOf(a.s,'ehq')).length||REG[Math.floor(q[1])*N+Math.floor(q[0])]!==a.s)),'lm',1);engage(foes,mine.concat(myB),'le',3);
     // Türme schießen nur auf Drohnen, die wirklich in ihrem Kreis sind
     alive.filter(b=>b[2]==='t').forEach(([x,y,,i])=>{if(hsh(tick,i)<.7){const g=near([x,y],mine,ETR);if(g)line([x,y],g,'lt','E'+i)}});}
   // Angriff der Gegner auf dich
@@ -1653,7 +1655,7 @@ function drawFx(){
       for(let k=0;k<dr;k++){const sp=pick(mss,k),dieT=k<lv?tc+2+(fEnd-tc-2)*(.1+.85*hsh(k,4)):1e9,O=orbit(now<r.end?PL.SWP(now):tg,k,2.2*sf(dr),-1.4,4),z=defd(sp,rallyOf(sp,tg),k,Math.floor(k/ns),nPer,mL,1.6,O,61);if(!z)continue;if(el<dieT)mine.push([z[0],z[1],z[2],k,z[3]]);else if(el-dieT<1)boom(z[0],z[1],el-dieT,0,1)}}
     fxFoe=new Map(foes.map(q=>[q[3],q]));fxLastMine=mine.map(q=>[q[0],q[1]]);fxLastFoe=foes.map(q=>[q[0],q[1]]);if(el>=tc+1)bat=[dr,mine.length,M,foes.length];
     mine.forEach(([x,y,an,,sc])=>drone(x,y,an,1,sc));foes.forEach(([x,y,an,,sc])=>drone(x,y,an,0,sc));
-    engage(mine,foes,'lm',1);engage(foes,mine.concat([[tg[0],tg[1],0,-1]]),'le',3);
+    engage(mine,foes.concat(enB),'lm',1);engage(foes,mine.concat(myB),'le',3);
     if(f>=0){const v=o.win?1-.25*f:1-f/.9;if(v>0)hp(tg[0],tg[1],v,1)}if(f>=0&&!o.win)boom(tg[0],tg[1],(f-.9)*FIGHT/1000,1)
     for(const k in S.b){const b=S.b[k],i=+k;if(b.k==='turm'&&pw(i)&&hsh(tick,i)<.75){const tp=tcp(i),g=near(tp,foes,TR(b.l));if(g)line(tp,g,'lt','T'+i)}}}
   // Deine Drohnen kreisen über der Basis
