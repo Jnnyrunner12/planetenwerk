@@ -652,6 +652,11 @@ const BLD=(()=>{
     const crate=(X,Y,s)=>{box(x,X,Y,s,s,3,['#f0c080','#b07a3a','#5a3a18'],.5);x.strokeStyle='rgba(60,30,10,.75)';x.lineWidth=2;x.beginPath();x.moveTo(X+3,Y+3);x.lineTo(X+s-3,Y+s-3);x.moveTo(X+s-3,Y+3);x.lineTo(X+3,Y+s-3);x.stroke()};
     crate(22,30,34);crate(30,66,28);
     x.fillStyle='#c8a0ff';x.strokeStyle='#2a1a40';x.lineWidth=2.5;x.beginPath();x.moveTo(66,52);x.lineTo(90,52);x.lineTo(90,40);x.lineTo(110,64);x.lineTo(90,88);x.lineTo(90,76);x.lineTo(66,76);x.closePath();x.fill();x.stroke();led(x,104,24,'#c8a0ff')};
+  S.ruine=x=>{x.save();x.globalAlpha=.85;const g=x.createRadialGradient(64,66,8,64,66,58);g.addColorStop(0,'rgba(10,6,4,.9)');g.addColorStop(.7,'rgba(30,18,12,.55)');g.addColorStop(1,'rgba(30,18,12,0)');x.fillStyle=g;x.beginPath();x.arc(64,66,58,0,6.283);x.fill();x.restore();
+    const R=rng(5);for(let k=0;k<14;k++){const a=R()*6.283,d=8+R()*38,w=8+R()*16,h=5+R()*10;x.save();x.translate(64+Math.cos(a)*d,66+Math.sin(a)*d*.8);x.rotate(R()*3);box(x,-w/2,-h/2,w,h,2,R()<.5?['#8a8278','#5a524a','#2a2622']:['#6a5040','#4a3428','#221410'],.4);x.restore()}
+    x.strokeStyle='#3a3f46';x.lineWidth=3;x.lineCap='round';for(let k=0;k<4;k++){x.beginPath();const a=R()*6.283;x.moveTo(64+Math.cos(a)*10,66+Math.sin(a)*10);x.quadraticCurveTo(64+Math.cos(a+.6)*30,60+Math.sin(a+.6)*24,64+Math.cos(a)*44,66+Math.sin(a)*34);x.stroke()}
+    for(let k=0;k<5;k++){x.fillStyle='rgba(255,140,50,.7)';x.beginPath();x.arc(40+R()*48,48+R()*40,1.5+R()*2,0,6.283);x.fill()}
+    x.fillStyle='rgba(255,90,74,.95)';x.beginPath();x.arc(104,24,12,0,6.283);x.fill();x.strokeStyle='#1a0e0b';x.lineWidth=3;x.stroke();x.fillStyle='#fff';x.font='bold 18px sans-serif';x.textAlign='center';x.fillText('!',104,31)};
   S.silo=(x,e)=>{box(x,4,4,120,120,10,['#8a8a84','#5a5a56','#2a2a28']);hazard(x,8,8,112,10,7);hazard(x,8,110,112,10,7);[[14,30],[114,30],[14,98],[114,98]].forEach(([a,b])=>bolt(x,a,b,3))};
   function build(){const root=document.documentElement.style;let css='';
     // Jedes Gebäude einzeln: Scheitert eins, bleiben alle anderen sichtbar und es gibt eine Fehlermeldung.
@@ -848,6 +853,9 @@ function resolveAtk(){
 const defense=(tg,n)=>{let t=0;for(const k in S.b){const b=S.b[k],i=+k;if(b.k==='turm'&&pw(i)&&(tg==null||Math.hypot(i%N-tg%N,(i/N|0)-(tg/N|0))<=TR(b.l)))t+=B.turm.def*b.l}
   const dr=S.inv.drohne||0;let K=0,sh=0,rk=0;if(S.raid&&tg===S.raid.t){const P=raidPlan(S.raid);K=P.K;sh=P.shU;rk=P.rkU}
   return{dr,tw:t,sh,rk,K,sum:dr+t+K}};
+// Zerstörte Gebäude werden zu Trümmern: Typ, Stufe und Einstellungen bleiben gespeichert, damit man sie reparieren kann
+function ruin(i){const b=S.b[i];if(!b||b.k==='basis')return;S.ru=S.ru||{};S.ru[i]={k:b.k,l:b.l||1,dir:b.dir,item:b.item,goal:b.goal,off:b.off};delete S.b[i]}
+const repC=q=>{const a=spentEst(q),c={};for(const k in a)c[k]=Math.max(1,Math.ceil(a[k]*.4));return c};
 const bname=i=>i===BASE?'deine Basis':S.b[i]?B[S.b[i].k].n:'das Gebiet '+SECT[REG[i]];
 // ===== Bodentruppen: Panzer marschieren über die Karte zum Ziel. Mauern lenken sie um oder halten sie auf. =====
 const GSPD=.5,GHP=30,GWDPS=3,TDPS=4,DDPS=.35,GKILL=.06,GARR=3;
@@ -890,7 +898,7 @@ function gTick(dt){const g=S.graid;if(!g)return;
   const dr=S.inv.drohne||0,inside=act.filter(u=>u.hp>0&&S.owned.includes(REG[u.i]));
   if(dr>0&&inside.length){if(!g.ct)g.ct=Date.now();inside.sort((a,b)=>gF[a.i]-gF[b.i]);const fly=(Date.now()-g.ct)/1000;if(fly>2){const per=DDPS*dr*dt/inside.length;for(const u of inside)u.hp-=per}g.dl+=GKILL*inside.length*dt;while(g.dl>=1&&(S.inv.drohne||0)>0){S.inv.drohne--;g.dl--;g.dlost++}}
   for(const u of live)if(u.hp<=0&&!u.dead){u.dead=1;g.killed++;const p=gPos(u);fxGD.push({x:p[0],y:p[1],t:Date.now()})}
-  if(!g.hit&&g.arr>=GARR){g.hit=1;if(g.t!==BASE&&S.b[g.t]){const p=tcp(g.t);fxGD.push({x:p[0],y:p[1],t:Date.now(),big:1});g.hitName=bname(g.t);delete S.b[g.t];net()}}
+  if(!g.hit&&g.arr>=GARR){g.hit=1;if(g.t!==BASE&&S.b[g.t]){const p=tcp(g.t);fxGD.push({x:p[0],y:p[1],t:Date.now(),big:1});g.hitName=bname(g.t);ruin(g.t);net()}}
   if(g.units.length&&g.units.every(u=>u.hp<=0||u.done))gEnd()}
 function gEnd(){const g=S.graid;S.graid=null;gF=null;S.nextRaid=Date.now()+(2+Math.random()*1.5)*60000;let h;
   if(!g.hit){S.npc[g.s]&&(S.npc[g.s]=Math.max(1,S.npc[g.s]-Math.round(g.killed*.5)));SND.sting('win');
@@ -913,7 +921,7 @@ function startERk(s,n){if(!eOf(s,'erak').length)return false;const cand=Object.k
   const now=Date.now();S.erk={s,list,start:now+2500,end:now+2500+(rn*.45+6)*1000};return true}
 function resolveERk(){const k=S.erk;if(!k||Date.now()<k.end+900)return;S.erk=null;S.nextRaid=Date.now()+(2+Math.random()*1.5)*60000;
   const shot=k.list.filter(i=>i.int).length,miss=k.list.filter(i=>i.int===false).length,hits=k.list.filter(i=>!i.int),gone=[];let steal=0;
-  for(const it of hits){if(it.t===BASE||!S.b[it.t]){if(it.t===BASE)steal++;continue}gone.push(bname(it.t));delete S.b[it.t]}
+  for(const it of hits){if(it.t===BASE||!S.b[it.t]){if(it.t===BASE)steal++;continue}gone.push(bname(it.t));ruin(it.t)}
   const lost={};if(steal)for(const x of['platte','draht','chip','stein']){const v=Math.floor((S.inv[x]||0)*.04*steal);if(v){S.inv[x]-=v;lost[x]=v}}
   SND.sting(hits.length?'lose':'win');refresh();save();
   sheet(`<h2 style="color:${hits.length?'#ff8a8a':'#3fd6c4'}">${hits.length?'Raketeneinschläge!':'Alle Raketen abgefangen!'}</h2><p>${k.list.length} Raketen aus ${SECT[k.s]}. Dein Raketenschild hat <b>${shot}</b> abgefangen${miss?`, ${miss} Abfangversuche gingen daneben`:''}.</p>`+
@@ -950,7 +958,7 @@ function raidTick(){
     else{const n=M-Math.round(M*Math.min(.85,d.sum/Math.max(1,r.n)));if(n>0)fxRet.push({pts:fxLastFoe.slice(),from:tg,to:ek!=null?tcp(ek):hqOf(r.s),n,start:now,dur:12000,me:0})}}S.nextRaid=now+(2+Math.random()*1.5)*60000;let h;
   SND.sting(o.win?'win':'lose');if(o.win){const lost=o.lost;S.inv.drohne=d.dr-lost;S.npc[r.s]=Math.max(1,(S.npc[r.s]||1)-Math.round(r.n*0.3));
     h=`<h2>Angriff abgewehrt!</h2><p>${r.n} Drohnen aus ${SECT[r.s]} wurden zurückgeschlagen.${lost?' Du hast '+lost+' Drohnen verloren.':' Deine Drohnen sind alle heil geblieben.'} Die Gegnerbasis ist jetzt schwächer (Stärke ${S.npc[r.s]}).</p>`}
-  else{const lost={},hit=r.t!=null&&r.t!==BASE&&S.b[r.t]?bname(r.t):'';if(hit){delete S.b[r.t]}S.inv.drohne=0;for(const k of ['platte','draht','chip','stein']){const v=Math.floor((S.inv[k]||0)*(hit?0.1:0.25));if(v){S.inv[k]-=v;lost[k]=v}}const cr=Math.floor((S.cr||0)*(hit?0.1:0.25));S.cr-=cr;
+  else{const lost={},hit=r.t!=null&&r.t!==BASE&&S.b[r.t]?bname(r.t):'';if(hit){ruin(r.t)}S.inv.drohne=0;for(const k of ['platte','draht','chip','stein']){const v=Math.floor((S.inv[k]||0)*(hit?0.1:0.25));if(v){S.inv[k]-=v;lost[k]=v}}const cr=Math.floor((S.cr||0)*(hit?0.1:0.25));S.cr-=cr;
     h=`<h2 style="color:#ff8a8a">Angriff verloren</h2><p>${r.n} Drohnen aus ${SECT[r.s]} waren zu viele für deine Abwehr (${d.sum}).${hit?' Sie haben dein Gebäude <b>'+hit+'</b> zerstört und':' Sie haben'} Vorräte geklaut:</p><div class="costs">${Object.entries(lost).map(([k,v])=>`<span class="c"><i class="dot k-${k}"></i>−${v} ${IT[k][0]}</span>`).join('')}${cr?`<span class="cr">−${cr} Credits</span>`:''}</div><p>Tipp: Baue Abwehrtürme, Raketenschilde und Raketenwerfer an deiner Grenze.</p>`;h+=loseSec(r.t??BASE,r.n*.6)}
   if(d.sh||d.rk)h+=`<p class="sm">Deine Abwehr hat automatisch ${d.sh?d.sh+' Abfangraketen':''}${d.sh&&d.rk?' und ':''}${d.rk?d.rk+' Raketen':''} in den Schwarm gefeuert und damit ${d.K||0} Drohnen abgeschossen.</p>`;
   refresh();save();sheet(h);
@@ -1164,6 +1172,7 @@ function cellParts(i){
   if(own&&S.cab&&S.cab[i]){const on=cabNet.has(i),c=on?'#ffd34d':'#9a8a70';let d='';
     for(const[j,,dd]of dirsOf(i))if((S.cab[j]&&S.owned.includes(REG[j]))||j===BASE)d+=`M50 50L${EDGE[dd]}`;
     inner+=`<svg class="cab" viewBox="0 0 100 100"><path d="${d||'M50 50L50 50'}" stroke="${c}" stroke-width="14" stroke-linecap="round" fill="none"/><circle cx="50" cy="50" r="13" fill="${c}"/></svg>`}
+  if(!b&&own&&S.ru&&S.ru[i]){const q=S.ru[i],sk=q.k==='kaserne'?'silo':q.k;inner+=(BLD.has(sk)?`<span class="spr s-${sk}" style="opacity:.3;filter:grayscale(1) brightness(.55)"></span>`:'')+'<span class="spr s-ruine"></span>'}
   if(S.raid&&S.raid.t===i)inner+='<span class="tgt"></span>';
   const en=!own&&S.e&&S.e[i];
   if(en)inner=en.k==='ekas'?'<span class="silo en"></span>':BLD.has(en.k)?`<span class="spr s-${en.k}"></span>`:`<span class="plate enemy"><svg><use href="#i-${en.k==='ehq'?'basis':'turm'}"/></svg></span>`;
@@ -1334,6 +1343,11 @@ function demoState(){const D=fresh(),now=Date.now(),s1=1,s2=secNb(1).find(x=>x>=
   {const fr=CELLS[0].filter(free);fr.slice(0,2).forEach(i=>D.b[i]={k:'kaserne',l:1});fr.slice(2,4).forEach(i=>D.b[i]={k:'kraftwerk',l:3})}
   D.cab={};for(const i of[...CELLS[0],...CELLS[s1]])if(D.m[i]!=='fels'&&i!==BASE)D.cab[i]=1;
   D.raid={s:s2,n:300,t:tgt,start:now,end:now+40000};D.nextRaid=now+30*60000;D.t=now;return D}
+function openRuin(i){const q=S.ru[i],d=B[q.k];if(!d)return;const c=repC(q);
+  sheet(`<h2>Zerstört: ${d.n}${q.l>1?' · Stufe '+q.l:''}</h2><p>Hier stand dein Gebäude, bis Gegner es zerstört haben. Du kannst es reparieren, dann steht es wieder genau so da wie vorher: gleiche Stufe, gleiche Ausrichtung, gleiche Einstellungen.</p>
+    <p><b>Reparaturkosten</b> (40 % von dem, was es insgesamt gekostet hat):</p><div class="costs">${costL(c)}</div>
+    <div class="btns"><button class="btn" data-a="repair" data-i="${i}" ${has(c)?'':'disabled'}>🔧 Reparieren</button><button class="btn sec" data-a="clearruin" data-i="${i}">Trümmer räumen</button></div>
+    <p class="sm">Trümmer räumen kostet nichts, dann ist das Feld wieder frei. Das Gebäude ist dann aber weg.</p>`)}
 function openMenu(){
   save();let h=(!/claude\.ai$/.test(location.hostname)&&!isApp())?`<h2>Als App installieren</h2><p class="sm">Legt Planetenwerk mit eigenem Icon in deine App-Liste. Startet im Vollbild und läuft offline.</p><div class="btns"><button class="btn" data-a="inst">📲 App installieren</button></div><div id="ibox"></div>`:'';
   h+=`<h2${h?' style="margin-top:16px"':''}>Spielstand sichern</h2><p class="sm">Kopiert deinen aktuellen Spielstand als Code. Den kannst du in einer anderen Version des Spiels (z. B. der App) wieder einfügen.</p><div class="btns"><button class="btn sec" data-a="exp">Code kopieren</button><button class="btn sec" data-a="imp">Code einfügen</button></div><div id="xbox"></div>`;
@@ -1412,6 +1426,7 @@ mapEl.addEventListener('click',e=>{
   if(tool==='kabel'){if(i===BASE)return;if(S.m[i]==='fels')return toast('Durch Fels kann man kein Kabel legen.');S.cab=S.cab||{};
     if(S.cab[i]){delete S.cab[i];give({draht:1});SND.play('click')}else{if(!has({draht:1})){SND.play('err');return toast('Du brauchst Kupferdraht für Kabel.')}pay({draht:1});S.cab[i]=1;SND.play('coin')}
     refresh();save();return}
+  if(!b&&S.ru&&S.ru[i]){if(tool==='abriss'){delete S.ru[i];SND.play('demolish');refresh();save();return toast('Trümmer geräumt.')}return openRuin(i)}
   if(tool==='abriss'&&!b&&S.cab&&S.cab[i]){delete S.cab[i];give({draht:1});refresh();save();return}
   if(tool==='abriss'){if(b&&b.k!=='basis'&&b.k!=='hafen'){give(lvC(b));delete S.b[i];refresh();save()}else if(!b)toast('Hier steht nichts.');return}
   if(b&&tool==='bahn'&&(b.k==='bahn'||isMach(b.k)))return showRot(i);
@@ -1428,12 +1443,14 @@ toolsEl.addEventListener('click',e=>{const b=e.target.closest('.tb');if(!b)retur
 document.addEventListener('click',e=>{if(e.target.closest('button:not(.tile)'))SND.play('click')},true);
 sheetEl.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;const act=a.dataset.a;
   if(act==='close')return closeSheet();
-  if(a.dataset.i!=null&&!S.b[+a.dataset.i]){closeSheet();return toast('Das Gebäude gibt es nicht mehr.')}
+  if(a.dataset.i!=null&&!S.b[+a.dataset.i]&&act!=='repair'&&act!=='clearruin'){closeSheet();return toast('Das Gebäude gibt es nicht mehr.')}
   if(act==='sell'){const k=a.dataset.k,n=Math.min(+a.dataset.n,Math.floor(S.inv[k]||0));if(n>0&&PRICE[k]){SND.play('coin');S.inv[k]-=n;S.cr=(S.cr||0)+n*PRICE[k];toast(`${n} ${IT[k][0]} verkauft: +${n*PRICE[k]} Credits`);const y=sheetEl.scrollTop;renderTop();renderTools();save();openLager();sheetEl.scrollTop=y}return}
   if(act==='bup'){const L=bl(),c=BASEL.cost[L+1];if(L<5&&has(c)){pay(c);SND.play('upgrade');S.b[BASE].l=L+1;refresh();save();toast('Basis ist jetzt Stufe '+(L+1)+'!');openInfo(BASE)}return}
   if(act==='rotm'){const i=+a.dataset.i;if(S.b[i]){rotM(i);openInfo(i)}return}
   if(act==='dir'){const i=+a.dataset.i;if(S.b[i]){if(a.dataset.d)S.b[i].dir=a.dataset.d;else delete S.b[i].dir;refresh();save();openInfo(i)}return}
   if(act==='rk'){if(fireRockets(+a.dataset.s,+a.dataset.n)){closeSheet();toast(a.dataset.n+' Raketen gestartet!');refresh()}return}
+  if(act==='repair'){const i=+a.dataset.i,q=S.ru&&S.ru[i];if(!q)return closeSheet();const c=repC(q);if(!has(c))return toast('Dir fehlen noch Rohstoffe für die Reparatur.');pay(c);const nb={k:q.k,l:q.l,p:0};for(const k of['dir','item','goal','off'])if(q[k]!=null)nb[k]=q[k];S.b[i]=nb;delete S.ru[i];SND.play('upgrade');closeSheet();refresh();save();return toast(B[q.k].n+' repariert!')}
+  if(act==='clearruin'){const i=+a.dataset.i;if(S.ru)delete S.ru[i];SND.play('demolish');closeSheet();refresh();save();return toast('Trümmer geräumt.')}
   if(act==='disp'){const i=+a.dataset.i;S.b[i].item=a.dataset.k||null;save();refresh();openInfo(i);return}
   if(act==='sgoal'){const i=+a.dataset.i;S.b[i].goal=+a.dataset.n;save();openInfo(i);return}
   if(act==='spause'){const i=+a.dataset.i;S.b[i].off=!S.b[i].off;save();refresh();openInfo(i);return}
@@ -1595,7 +1612,7 @@ function raidPlan(r){if(fxPlan&&fxPlan.key===r.start+':'+r.t)return fxPlan;
 const bMax=b=>b.k==='basis'?400:60+40*(b.l||1),eMax=e=>({etur:60,ekas:80,ehq:150,erak:70})[e.k]||80,EDMG={etur:6,ekas:8,ehq:12,erak:8};
 function hitB(s){const P=s.bp||[0,0];
   if(s.bt===-1){const b=S.b[s.bi];if(!b||!S.owned.includes(REG[s.bi]))return;b.hp=(b.hp??bMax(b))-1;
-    if(b.hp<=0){if(b.k==='basis'){b.hp=1;return}const nm=B[b.k]?B[b.k].n:'Gebäude';fxGD.push({x:P[0],y:P[1],t:Date.now(),big:1});fxScorch.push({x:P[0],y:P[1],t:Date.now(),r:.6});delete S.b[s.bi];refresh();save();toast(nm+' wurde von gegnerischen Drohnen zerstört!')}}
+    if(b.hp<=0){if(b.k==='basis'){b.hp=1;return}const nm=B[b.k]?B[b.k].n:'Gebäude';fxGD.push({x:P[0],y:P[1],t:Date.now(),big:1});fxScorch.push({x:P[0],y:P[1],t:Date.now(),r:.6});ruin(s.bi);refresh();save();toast(nm+' wurde von gegnerischen Drohnen zerstört!')}}
   else if(s.bt===-2&&S.e){const e=S.e[s.bi];if(!e)return;e.hp=(e.hp??eMax(e))-1;
     if(e.hp<=0){fxGD.push({x:P[0],y:P[1],t:Date.now(),big:1});fxScorch.push({x:P[0],y:P[1],t:Date.now(),r:.6});delete S.e[s.bi];if(S.npc[e.s])S.npc[e.s]=Math.max(1,S.npc[e.s]-(EDMG[e.k]||6));refresh();save();
       toast('Gegnerisches '+(e.k==='etur'?'Abwehrturm':e.k==='ekas'?'Drohnen-Silo':e.k==='erak'?'Raketenwerfer':'Hauptquartier')+' in '+SECT[e.s]+' zerstört! Stärke jetzt '+(S.npc[e.s]||0)+'.')}}}
