@@ -963,7 +963,7 @@ function raidTick(){
   if(d.sh||d.rk)h+=`<p class="sm">Deine Abwehr hat automatisch ${d.sh?d.sh+' Abfangraketen':''}${d.sh&&d.rk?' und ':''}${d.rk?d.rk+' Raketen':''} in den Schwarm gefeuert und damit ${d.K||0} Drohnen abgeschossen.</p>`;
   refresh();save();sheet(h);
 }
-function fresh(){const m=genMap(),npc=genNpc([0]);return{v:5,npc,e:genEnemy(m,npc),m,nextRaid:Date.now()+6*60000,b:{[BASE]:{k:'basis',l:1}},cr:50,inv:{platte:30,stein:30,draht:60},drahtBonus:1,cab2:1,ore2:1,cab:{},seen:{platte:1,stein:1,draht:1},owned:[0],q:0,won:false,t:Date.now()}}
+function fresh(){const m=genMap(),npc=genNpc([0]);return{v:5,npc,e:genEnemy(m,npc),m,nextRaid:Date.now()+6*60000,b:{[BASE]:{k:'basis',l:1}},cr:150,inv:{platte:120,stein:120,draht:100},startBonus:1,drahtBonus:1,cab2:1,ore2:1,cab:{},seen:{platte:1,stein:1,draht:1},owned:[0],q:0,won:false,t:Date.now()}}
 const NSLOT=3,sk=n=>KEY+'-s'+n;let cur=1;
 function save(){S.t=Date.now();try{localStorage.setItem(sk(cur),JSON.stringify(S));localStorage.setItem(KEY+'-cur',String(cur))}catch(e){}}
 function readSlot(n){try{const s=JSON.parse(localStorage.getItem(sk(n)));if(s&&s.v===5&&s.m&&s.b&&s.m.length===N*N)return s;if(s&&s.v===4&&s.m&&s.b)return toV5(s);if(s&&(s.v===2||s.v===3)&&s.m&&s.b)return toV4(s);if(s&&s.v===1&&s.b)return migrate(s)}catch(e){}return null}
@@ -1368,6 +1368,8 @@ function openSlot(n,quiet){
   if(S&&(!S.nextRaid||S.nextRaid<Date.now()+60000))S.nextRaid=Date.now()+3*60000;
   if(S&&S.raid)S.raid.end=Math.max(S.raid.end,Date.now()+45000);
   if(S&&S.cr==null)S.cr=50;
+  // Einmaliges Startpaket für bestehende Spielstände (neue Spiele starten schon mit mehr)
+  if(S&&!S.startBonus){S.startBonus=1;give({platte:90,stein:90,draht:40});S.cr=(S.cr||0)+100;setTimeout(()=>toast('Geschenk: +90 Eisenplatten, +90 Stein, +40 Kupferdraht und +100 Credits!'),5200)}
   // Mauern gibt es nicht mehr: vorhandene werden abgebaut, der Stein kommt zurück
   if(S)for(const k in S.b)if(S.b[k].k==='mauer'){give(lvC(S.b[k]));delete S.b[k]}
   if(S&&S.cab&&!S.cab2){S.cab2=1;const P=k=>B[S.b[k].k]&&(B[S.b[k].k].pow||B[S.b[k].k].gen||B[S.b[k].k].def);let ch=1;
