@@ -782,19 +782,23 @@ const BORD=REG.map((s,i)=>{if(s<0)return'';const r=i/N|0,c=i%N,o=[];
 const CENT=CELLS.map(cl=>{let x=0,y=0;for(const i of cl){x+=i%N;y+=i/N|0}return[x/cl.length+.5,y/cl.length+.5]});
 
 // Erze: viele kleine Vorkommen (1 bis 3 Felder), über jedes Gebiet verstreut.
-function genMap(){
-  const R=rng(11),m=Array(N*N).fill('boden');
-  const fx=[[0,2,'erz'],[-2,3,'erz'],[2,-2,'stein'],[3,1,'stein'],[-2,-2,'kupfer'],[1,-3,'kupfer']];
-  for(const[dr,dc,t]of fx)m[BASE+dr*N+dc]=t;
-  const near=i=>Math.abs((i/N|0)-MID)<=2&&Math.abs(i%N-MID)<=2;
+// Rohstoffe: jedes Spiel mit eigener Zufallsverteilung (seed). Was man am meisten braucht, gibt es am meisten:
+// Eisenerz > Stein = Kupfer > Kristall. Erz liegt außerdem in größeren Vorkommen.
+const ORE_W={erz:4,stein:3,kupfer:2.6,kristall:1.1};
+function genMap(seed){
+  const R=rng(seed==null?11:seed),m=Array(N*N).fill('boden');
+  const near=i=>Math.abs((i/N|0)-MID)<=1&&Math.abs(i%N-MID)<=1;
   const ring=i=>{const r=i/N|0,c=i%N,o=[];for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const rr=r+a,cc=c+b;if(rr>=0&&rr<N&&cc>=0&&cc<N)o.push(rr*N+cc)}return o};
   const free=i=>ring(i).every(j=>m[j]==='boden');
+  // Startvorkommen nahe der Basis, aber jedes Spiel an anderen Stellen
+  {const cand=CELLS[0].filter(i=>{const d=Math.max(Math.abs((i/N|0)-MID),Math.abs(i%N-MID));return d>=2&&d<=5});
+    for(const t of['erz','erz','erz','erz','stein','stein','kupfer','kupfer']){const ok=cand.filter(i=>m[i]==='boden'&&free(i));if(!ok.length)break;m[ok[Math.floor(R()*ok.length)]]=t}}
+  const pick=kinds=>{let tot=0;for(const k of kinds)tot+=ORE_W[k]||1;let x=R()*tot;for(const k of kinds){x-=ORE_W[k]||1;if(x<=0)return k}return kinds[0]};
   for(let s=0;s<NREG;s++){
     const cl=CELLS[s].filter(i=>!(s===0&&near(i)));
-    const pool=[];for(const[t,sz]of Object.entries(DEP[s]))for(let k=0;k<sz.reduce((a,b)=>a+b,0);k++)pool.push(t);
-    const kinds=Object.keys(DEP[s]),groups=Math.max(kinds.length,Math.round(cl.length/(s===0?30:26)));
+    const kinds=[...new Set([...Object.keys(DEP[s]),'erz','stein','kupfer'])],groups=Math.max(kinds.length,Math.round(cl.length/(s===0?24:20)));
     for(let g=0;g<groups;g++){
-      const t=g<kinds.length?kinds[g]:pool[Math.floor(R()*pool.length)],n=R()<.85?1:2;
+      const t=g<kinds.length?kinds[g]:pick(kinds),n=t==='erz'?(R()<.5?2:3):t==='kristall'?(R()<.8?1:2):(R()<.6?1:2);
       const seeds=cl.filter(i=>m[i]==='boden'&&free(i));if(!seeds.length)break;
       const placed=[seeds[Math.floor(R()*seeds.length)]];m[placed[0]]=t;let k=0;
       while(placed.length<n&&k++<20){const nb2=placed.flatMap(nb).filter(i=>REG[i]===s&&m[i]==='boden');if(!nb2.length)break;const i=nb2[Math.floor(R()*nb2.length)];m[i]=t;placed.push(i)}
@@ -965,7 +969,7 @@ function raidTick(){
   if(d.sh||d.rk)h+=`<p class="sm">Deine Abwehr hat automatisch ${d.sh?d.sh+' Abfangraketen':''}${d.sh&&d.rk?' und ':''}${d.rk?d.rk+' Raketen':''} in den Schwarm gefeuert und damit ${d.K||0} Drohnen abgeschossen.</p>`;
   refresh();save();sheet(h);
 }
-function fresh(){const m=genMap(),npc=genNpc([0]);return{v:5,npc,e:genEnemy(m,npc),m,nextRaid:Date.now()+6*60000,b:{[BASE]:{k:'basis',l:1}},cr:150,inv:{platte:120,stein:120,draht:100},startBonus:1,drahtBonus:1,cab2:1,ore2:1,cab:{},seen:{platte:1,stein:1,draht:1},owned:[0],q:0,won:false,t:Date.now()}}
+function fresh(){const seed=Math.floor(Math.random()*1e9),m=genMap(seed),npc=genNpc([0]);return{v:5,seed,npc,e:genEnemy(m,npc),m,nextRaid:Date.now()+6*60000,b:{[BASE]:{k:'basis',l:1}},cr:150,inv:{platte:120,stein:120,draht:100},startBonus:1,drahtBonus:1,cab2:1,ore2:1,cab:{},seen:{platte:1,stein:1,draht:1},owned:[0],q:0,won:false,t:Date.now()}}
 const NSLOT=3,sk=n=>KEY+'-s'+n;let cur=1;
 function save(){S.t=Date.now();try{localStorage.setItem(sk(cur),JSON.stringify(S));localStorage.setItem(KEY+'-cur',String(cur))}catch(e){}}
 function readSlot(n){try{const s=JSON.parse(localStorage.getItem(sk(n)));if(s&&s.v===5&&s.m&&s.b&&s.m.length===N*N)return s;if(s&&s.v===4&&s.m&&s.b)return toV5(s);if(s&&(s.v===2||s.v===3)&&s.m&&s.b)return toV4(s);if(s&&s.v===1&&s.b)return migrate(s)}catch(e){}return null}
@@ -1377,6 +1381,8 @@ function openSlot(n,quiet){
   if(S)for(const k in S.b)if(S.b[k].k==='mauer'){give(lvC(S.b[k]));delete S.b[k]}
   if(S&&S.cab&&!S.cab2){S.cab2=1;const P=k=>B[S.b[k].k]&&(B[S.b[k].k].pow||B[S.b[k].k].gen||B[S.b[k].k].def);let ch=1;
     while(ch){ch=0;net();for(const k in S.b){const i=+k;if(i===BASE||!P(k)||S.cab[i])continue;if(nb(i).includes(BASE)||nb(i).some(j=>cabNet.has(j))){S.cab[i]=1;ch=1}}}}
+  // Einmalig: bestehende Spielstände bekommen die neue, ausgewogenere Rohstoffverteilung. Felder unter Gebäuden, Trümmern und Gegnerbasen bleiben, wie sie sind.
+  if(S&&S.v===5&&!S.ore3){S.ore3=1;S.ore2=1;S.seed=S.seed||Math.floor(Math.random()*1e9);const m=genMap(S.seed);for(const k in S.b)m[+k]=S.m[+k];for(const k in S.ru||{})m[+k]=S.m[+k];for(const k in S.e||{})m[+k]='boden';S.m=m;setTimeout(()=>toast('Neu verteilt: Die Rohstoffe liegen jetzt an neuen Stellen, mit mehr Eisenerz. Deine Bohrer behalten ihr Vorkommen.'),5400)}
   if(S&&!S.ore2){S.ore2=1;const m=genMap();for(const k in S.b)m[+k]=S.m[+k];if(S.e)for(const k in S.e)m[+k]='boden';S.m=m;S.oreNew=1}
   if(S&&!S.drahtBonus){S.drahtBonus=1;S.inv.draht=(S.inv.draht||0)+50;S.seen.draht=1;S.drahtNew=1}
   if(S)away=catchup();else S=fresh();
