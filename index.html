@@ -900,7 +900,7 @@ function gTick(dt){const g=S.graid;if(!g)return;
   for(const u of live)if(u.hp<=0&&!u.dead){u.dead=1;g.killed++;const p=gPos(u);fxGD.push({x:p[0],y:p[1],t:Date.now()})}
   if(!g.hit&&g.arr>=GARR){g.hit=1;if(g.t!==BASE&&S.b[g.t]){const p=tcp(g.t);fxGD.push({x:p[0],y:p[1],t:Date.now(),big:1});g.hitName=bname(g.t);ruin(g.t);net()}}
   if(g.units.length&&g.units.every(u=>u.hp<=0||u.done))gEnd()}
-function gEnd(){const g=S.graid;S.graid=null;gF=null;S.nextRaid=Date.now()+(2+Math.random()*1.5)*60000;let h;
+function gEnd(){const g=S.graid;S.graid=null;gF=null;S.nextRaid=Date.now()+(S.owned.length<4?4+Math.random()*2:2+Math.random()*1.5)*60000;let h;
   if(!g.hit){S.npc[g.s]&&(S.npc[g.s]=Math.max(1,S.npc[g.s]-Math.round(g.killed*.5)));SND.sting('win');
     h=`<h2>Bodenangriff abgewehrt!</h2><p>${g.killed} von ${g.n0} Panzern aus ${SECT[g.s]} wurden zerstört.${g.arr?` ${g.arr} sind bis zum Ziel durchgekommen, aber zu wenige, um es zu zerstören.`:''}${g.dlost?` Du hast ${g.dlost} Drohnen verloren.`:''}</p>`}
   else{SND.sting('lose');const lost={};for(const k of['platte','draht','chip','stein']){const v=Math.floor((S.inv[k]||0)*.1);if(v){S.inv[k]-=v;lost[k]=v}}
@@ -919,7 +919,7 @@ function startERk(s,n){if(!eOf(s,'erak').length)return false;const cand=Object.k
   for(let j=0;j<rn;j++){const t=cand[Math.floor(Math.random()*cand.length)],sh=shieldsFor(t);let it={t};
     if(sh.length&&(S.inv.abfang||0)>0){const by=sh[Math.floor(Math.random()*sh.length)];S.inv.abfang--;it.by=by;it.int=Math.random()<Math.min(.95,.8+.03*S.b[by].l)}list.push(it)}
   const now=Date.now();S.erk={s,list,start:now+2500,end:now+2500+(rn*.45+6)*1000};return true}
-function resolveERk(){const k=S.erk;if(!k||Date.now()<k.end+900)return;S.erk=null;S.nextRaid=Date.now()+(2+Math.random()*1.5)*60000;
+function resolveERk(){const k=S.erk;if(!k||Date.now()<k.end+900)return;S.erk=null;S.nextRaid=Date.now()+(S.owned.length<4?4+Math.random()*2:2+Math.random()*1.5)*60000;
   const shot=k.list.filter(i=>i.int).length,miss=k.list.filter(i=>i.int===false).length,hits=k.list.filter(i=>!i.int),gone=[];let steal=0;
   for(const it of hits){if(it.t===BASE||!S.b[it.t]){if(it.t===BASE)steal++;continue}gone.push(bname(it.t));ruin(it.t)}
   const lost={};if(steal)for(const x of['platte','draht','chip','stein']){const v=Math.floor((S.inv[x]||0)*.04*steal);if(v){S.inv[x]-=v;lost[x]=v}}
@@ -937,10 +937,12 @@ function raidTick(){
   const now=Date.now();
   if(now-(S.regT||0)>60000){S.regT=now;for(const k in S.npc){const cap=+k<9?90:+k<17?200:300;if(S.npc[k]<cap)S.npc[k]+=2}}
   if(!S.raid){
+    if(S.owned.length<2){S.nextRaid=Math.max(S.nextRaid||0,now+60000);S.peace=0;return}
+    if(!S.peace){S.peace=1;S.nextRaid=Math.max(S.nextRaid||0,now+10*60000);toast('Du hast dein zweites Gebiet! Die Gegner merken das: In etwa 10 Minuten kommt der erste Angriff. Bau jetzt deine Abwehr auf.');return}
     if(S.graid||S.erk||now<(S.nextRaid||0))return;
     const c=Object.keys(S.npc).map(Number).filter(s=>secNb(s).some(x=>S.owned.includes(x))&&!(S.atk&&S.atk.s===s));
     if(!c.length){S.nextRaid=now+5*60000;return}
-    const s=c[Math.floor(Math.random()*c.length)],n=Math.max(3,Math.round(S.npc[s]*(0.4+Math.random()*0.4)*(1+.08*S.owned.length)));
+    const s=c[Math.floor(Math.random()*c.length)],n=Math.max(3,Math.round(S.npc[s]*(0.4+Math.random()*0.4)*(1+.08*S.owned.length)*(S.owned.length<4?.6:1)));
     const cand=Object.keys(S.b).map(Number).filter(i=>S.b[i].k!=='bahn'&&S.b[i].k!=='basis'&&S.b[i].k!=='mauer'&&S.owned.includes(REG[i]));
     const front=S.owned.filter(x=>x>0&&secNb(s).includes(x));let t;
     if(front.length){const X=front[Math.floor(Math.random()*front.length)],bs=cand.filter(i=>REG[i]===X);
@@ -955,7 +957,7 @@ function raidTick(){
   if(now<S.raid.end+FIGHT)return;
   const r=S.raid,o=raidRes(r),d=o.d;S.raid=null;S.inv.abfang=Math.max(0,(S.inv.abfang||0)-d.sh);S.inv.rakete=Math.max(0,(S.inv.rakete||0)-d.rk);{const tg=tcp(r.t??BASE),M=Math.min(CAPD,r.n),dr=Math.min(CAPD,d.dr),ek=eOf(r.s,'ekas')[0];
     if(o.win){const n=dr-Math.round(dr*o.lost/Math.max(1,d.dr));if(n>0)fxRet.push({pts:fxLastMine.slice(),from:tg,to:mySiloP(),n,start:now,dur:3000,me:1})}
-    else{const n=M-Math.round(M*Math.min(.85,d.sum/Math.max(1,r.n)));if(n>0)fxRet.push({pts:fxLastFoe.slice(),from:tg,to:ek!=null?tcp(ek):hqOf(r.s),n,start:now,dur:12000,me:0})}}S.nextRaid=now+(2+Math.random()*1.5)*60000;let h;
+    else{const n=M-Math.round(M*Math.min(.85,d.sum/Math.max(1,r.n)));if(n>0)fxRet.push({pts:fxLastFoe.slice(),from:tg,to:ek!=null?tcp(ek):hqOf(r.s),n,start:now,dur:12000,me:0})}}S.nextRaid=now+(S.owned.length<4?4+Math.random()*2:2+Math.random()*1.5)*60000;let h;
   SND.sting(o.win?'win':'lose');if(o.win){const lost=o.lost;S.inv.drohne=d.dr-lost;S.npc[r.s]=Math.max(1,(S.npc[r.s]||1)-Math.round(r.n*0.3));
     h=`<h2>Angriff abgewehrt!</h2><p>${r.n} Drohnen aus ${SECT[r.s]} wurden zurückgeschlagen.${lost?' Du hast '+lost+' Drohnen verloren.':' Deine Drohnen sind alle heil geblieben.'} Die Gegnerbasis ist jetzt schwächer (Stärke ${S.npc[r.s]}).</p>`}
   else{const lost={},hit=r.t!=null&&r.t!==BASE&&S.b[r.t]?bname(r.t):'';if(hit){ruin(r.t)}S.inv.drohne=0;for(const k of ['platte','draht','chip','stein']){const v=Math.floor((S.inv[k]||0)*(hit?0.1:0.25));if(v){S.inv[k]-=v;lost[k]=v}}const cr=Math.floor((S.cr||0)*(hit?0.1:0.25));S.cr-=cr;
@@ -1369,6 +1371,7 @@ function openSlot(n,quiet){
   if(S&&S.raid)S.raid.end=Math.max(S.raid.end,Date.now()+45000);
   if(S&&S.cr==null)S.cr=50;
   // Einmaliges Startpaket für bestehende Spielstände (neue Spiele starten schon mit mehr)
+  if(S&&!S.peace2){S.peace2=1;S.nextRaid=Date.now()+10*60000;S.raid=null;S.graid=null;S.erk=null}
   if(S&&!S.startBonus){S.startBonus=1;give({platte:90,stein:90,draht:40});S.cr=(S.cr||0)+100;setTimeout(()=>toast('Geschenk: +90 Eisenplatten, +90 Stein, +40 Kupferdraht und +100 Credits!'),5200)}
   // Mauern gibt es nicht mehr: vorhandene werden abgebaut, der Stein kommt zurück
   if(S)for(const k in S.b)if(S.b[k].k==='mauer'){give(lvC(S.b[k]));delete S.b[k]}
