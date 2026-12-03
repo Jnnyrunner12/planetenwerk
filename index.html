@@ -176,7 +176,7 @@ h1{font-size:24px;line-height:1.05;margin:0;font-weight:700;flex:1}
 .btn:disabled{opacity:.45}
 .costs{display:flex;gap:10px;flex-wrap:wrap;font-size:16px;margin:6px 0}
 .tag{display:inline-block;border-radius:8px;padding:1px 8px;font-size:14px;font-weight:600}
-.toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:20;background:#000c;border:1px solid var(--line);padding:7px 12px;border-radius:12px;max-width:min(420px,80vw);text-align:center;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast{position:fixed;left:50%;top:auto;bottom:calc(128px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;background:#000c;border:1px solid var(--line);padding:7px 12px;border-radius:12px;max-width:min(420px,80vw);text-align:center;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none}
 .toast.show{opacity:1}
 .over{position:fixed;inset:0;z-index:30;background:radial-gradient(circle at 50% 35%,#3a1a10,#0c0504);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
 .over h2{font-size:42px;line-height:1.05;margin:16px 0 8px}
@@ -1450,7 +1450,8 @@ mapEl.addEventListener('click',e=>{
   closeSheet();place(tool,i);
 });
 toolsEl.addEventListener('click',e=>{const b=e.target.closest('.tb');if(!b)return;if(b.classList.contains('locked')){const d=B[b.dataset.t];return toast(d.n+' ist noch gesperrt: '+d.nt+'.')}tool=b.dataset.t;closeSheet();hideRot();renderTools();
-  if(tool==='kabel'&&!(S.tips&&S.tips.kabel)&&((S.tips=S.tips||{}).kabel=1))toast('Kabel: Die Oberfläche wird durchsichtig. Tippe Felder an, um Kabel zu verlegen (unter Bändern und Gebäuden). Nochmal tippen entfernt es.');else if(B[tool]){S.tips=S.tips||{};const first=!S.tips[tool];S.tips[tool]=1;if(first)toast(B[tool].n+': '+B[tool].d);else if(!has(B[tool].cost))toast(needTxt(B[tool].cost,B[tool].n))}else if(tool==='abriss')toast('Tippe auf ein Gebäude, um es abzureißen. Du bekommst zurück, was die aktuelle Stufe gekostet hat.')});
+  // Keine Erklär-Blasen mehr beim Auswählen (die Beschreibung steht im Info-Fenster); nur ein kurzer Hinweis, wenn Rohstoffe fehlen
+  if(B[tool]&&!has(B[tool].cost))toast(needTxt(B[tool].cost,B[tool].n))});
 document.addEventListener('click',e=>{if(e.target.closest('button:not(.tile)'))SND.play('click')},true);
 sheetEl.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;const act=a.dataset.a;
   if(act==='close')return closeSheet();
