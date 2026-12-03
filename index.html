@@ -119,7 +119,7 @@ h1{font-size:24px;line-height:1.05;margin:0;font-weight:700;flex:1}
 @keyframes blink{50%{transform:translate(-50%,-50%) scale(.85)}}
 .items{position:absolute;inset:0;pointer-events:none}.itm{position:absolute;left:0;top:0;width:calc(var(--ts)*.58);height:calc(var(--ts)*.58);margin:calc(var(--ts)*-.29) 0 0 calc(var(--ts)*-.29);will-change:transform;transition:transform .05s linear;z-index:1;background-position:center;background-size:contain;background-repeat:no-repeat;display:none}.zm .itm{transition:none}
 .out{--o:calc(var(--ts)*.15);position:absolute;width:0;height:0;border:var(--o) solid transparent;z-index:2}.out.man{--c:#3fd6c4}.out.n{top:0;left:calc(50% - var(--o));border-bottom-color:var(--c,#ffe2b0)}.out.s{bottom:0;left:calc(50% - var(--o));border-top-color:var(--c,#ffe2b0)}.out.w{left:0;top:calc(50% - var(--o));border-right-color:var(--c,#ffe2b0)}.out.e{right:0;top:calc(50% - var(--o));border-left-color:var(--c,#ffe2b0)}
-.st.wait{background:var(--warn)}.st.paused{background:#8a7a6a}.st.low{background:#ff8a3d}
+.st.wait{background:var(--warn)}.st.nosilo{background:#4aa8ff}.st.paused{background:#8a7a6a}.st.low{background:#ff8a3d}
 .belt{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .belt path{fill:none}.belt .b0{stroke:#3a2418;stroke-width:64}.belt .b1{stroke:#6e5040;stroke-width:54}.on .belt .b1{stroke:#b9773f}
 .belt .b2{stroke:#ffe2b0;stroke-opacity:.4;stroke-width:42;stroke-dasharray:5 11}
@@ -1181,7 +1181,7 @@ function step(dt,count){
     b.o=b.o||[];b.in=b.in||{};
     if(b.bt>0){b.bt-=dt;b.s='wrong';continue}
     if(b.o.length>=CAP){b.s='full';continue}
-    if(out&&out.drohne&&dNow()>=dmax()){b.s='dmax';b.p=0;continue}
+    if(out&&out.drohne&&dNow()>=dmax()){b.s=dmax()?'dmax':'nosilo';b.p=0;continue}
     if(out&&GOAL0[Object.keys(out)[0]]!=null){const it=Object.keys(out)[0];if(b.off||(S.inv[it]||0)>=(b.goal??GOAL0[it]??25)){b.s='paused';b.p=0;continue}}
     b.p=Math.min(1,(b.p||0)+dt*P.r*b.l/t);b.s=P.r<1?'low':'ok';
     if(b.p<1)continue;
@@ -1302,7 +1302,7 @@ function renderTop(){{const pb=$('pvBtn');if(pb){const on=PV.state==='verbunden'
   pe.querySelector('i').style.width=Math.min(100,P.sup?P.dem/P.sup*100:100)+'%';
   pe.querySelector('b').textContent=P.dem>P.sup?`Überlastet: ${P.dem} gebraucht, nur ${P.sup} da`:`${P.dem} von ${P.sup} genutzt`;
   pe.classList.toggle('low',P.dem>P.sup);
-  setH($('inv'),Object.keys(IT).filter(k=>S.seen[k]).map(k=>`<div class="it${(S.inv[k]||0)>=capNow?' full':''}"><b><i class="dot k-${k}"></i>${fmt(S.inv[k]||0)}${k==='drohne'?'/'+dmax():''}</b><span>${(S.inv[k]||0)>=capNow?'voll: '+IT[k][0]:IT[k][0]}</span></div>`).join(''));
+  setH($('inv'),Object.keys(IT).filter(k=>S.seen[k]).map(k=>`<div class="it${(S.inv[k]||0)>=capNow?' full':''}"><b><i class="dot k-${k}"></i>${fmt(S.inv[k]||0)}${k==='drohne'?'/'+dmax()+(dmax()?'':' (kein Silo)'):''}</b><span>${(S.inv[k]||0)>=capNow?'voll: '+IT[k][0]:IT[k][0]}</span></div>`).join(''));
   const q=Q[S.q];
   setH($('quest'),q?`<small>Aufgabe ${S.q+1} von ${Q.length}</small>${q.t}`:'<small>Geschafft</small>Der Planet gehört dir. Baue weiter, so viel du willst!');
 }
@@ -1319,7 +1319,7 @@ let infoI=-1;
 function sheet(h){hideRot();infoI=-1;sheetEl.dataset.pv='0';sheetEl.innerHTML=`<div class="in"><button class="x" data-a="close" aria-label="Schließen">✕</button>${h}</div>`;sheetEl.hidden=false}
 function closeSheet(){sheetEl.hidden=true;infoI=-1}
 
-const STXT={dmax:['Kein Platz mehr in deinen Drohnen-Silos. Baue mehr Silos oder verbessere sie.','#ffcc4d'],paused:['Pausiert: Zielmenge erreicht oder von dir angehalten.','#b8a890'],ok:['Arbeitet','#3fd6c4'],dmax:['Drohnen-Limit erreicht (400/400). Es baut erst weiter, wenn Drohnen verbraucht sind.','#ffcc4d'],ovl:['Strom reicht nicht! Diese Maschine ist abgeschaltet. Baue ein Solarfeld oder verbessere die Basis.','#ff5a4a'],nocon:['Nicht verbunden! Der Ausgang zeigt auf nichts, das die Ware annimmt. Leg ein Förderband an, dreh den Ausgang zu einer anderen Maschine, zu einem Sammler (mit Strom) oder zur Basis.','#ff5a4a'],wait:['Wartet auf Rohstoffe.','#ffcc4d'],low:['Zu wenig Strom, arbeitet langsamer.','#ff8a3d'],nopow:['Kein Strom! Verlege ein Kabel bis zur Basis.','#4aa8ff'],full:['Stau! Der Ausgang ist voll. Führt das Band zur Basis?','#d36bff']};
+const STXT={nosilo:['Kein Drohnen-Silo mit Strom! Die Drohnen brauchen einen Hangar: Baue ein Drohnen-Silo und leg ein Stromkabel darunter.','#4aa8ff'],dmax:['Kein Platz mehr in deinen Drohnen-Silos. Baue mehr Silos oder verbessere sie.','#ffcc4d'],paused:['Pausiert: Zielmenge erreicht oder von dir angehalten.','#b8a890'],ok:['Arbeitet','#3fd6c4'],dmax:['Drohnen-Limit erreicht (400/400). Es baut erst weiter, wenn Drohnen verbraucht sind.','#ffcc4d'],ovl:['Strom reicht nicht! Diese Maschine ist abgeschaltet. Baue ein Solarfeld oder verbessere die Basis.','#ff5a4a'],nocon:['Nicht verbunden! Der Ausgang zeigt auf nichts, das die Ware annimmt. Leg ein Förderband an, dreh den Ausgang zu einer anderen Maschine, zu einem Sammler (mit Strom) oder zur Basis.','#ff5a4a'],wait:['Wartet auf Rohstoffe.','#ffcc4d'],low:['Zu wenig Strom, arbeitet langsamer.','#ff8a3d'],nopow:['Kein Strom! Verlege ein Kabel bis zur Basis.','#4aa8ff'],full:['Stau! Der Ausgang ist voll. Führt das Band zur Basis?','#d36bff']};
 function openInfo(i){openInfo0(i);infoI=+i}
 function openInfo0(i){
   const b=S.b[i];
