@@ -912,7 +912,8 @@ function gEnd(){const g=S.graid;S.graid=null;gF=null;S.nextRaid=Date.now()+(S.ow
     h=`<h2 style="color:#ff8a8a">Bodenangriff verloren</h2><p>${g.arr} Panzer aus ${SECT[g.s]} sind durchgekommen.${g.hitName?` Sie haben dein Gebäude <b>${g.hitName}</b> zerstört.`:''} Geklaut:</p><div class="costs">${Object.entries(lost).map(([k,v])=>`<span class="c"><i class="dot k-${k}"></i>−${v} ${IT[k][0]}</span>`).join('')}</div><p>Tipp: Baue Abwehrtürme entlang der roten Linie und einen Raketenschild in der Nähe des Ziels. Halte Drohnen im Lager bereit.</p>`;h+=loseSec(g.t,g.n0*1.5)}
   refresh();save();sheet(h)}
 // ===== Raketen: Schwächen eine Gegnerbasis aus der Ferne =====
-const RDMG=4,GOAL0={drohne:25,rakete:10,abfang:20};
+const RDMG=4,GOAL0={drohne:25,rakete:0,abfang:20},NOCAP={rakete:1};
+const capOf=k=>k==='drohne'?dmax():NOCAP[k]?Infinity:capNow;
 function fireRockets(s,n){if(S.strike||n<1||(S.inv.rakete||0)<n||!launchCap())return false;S.inv.rakete-=n;const now=Date.now();S.strike={s,n,start:now,end:now+4500+Math.min(40,n)*120,x:Array.from({length:n},()=>s>=9&&Math.random()<.35)};SND.play('launch');save();return true}
 function resolveStrike(){const k=S.strike;if(!k||Date.now()<k.end+600)return;S.strike=null;if(k.s===RIVAL){save();return toast('Deine Raketen sind bei '+SECT[RIVAL]+' angekommen. Das Ergebnis kommt gleich.')}const before=S.npc[k.s]||0,xs=(k.x||[]).filter(Boolean).length;if(before){S.npc[k.s]=Math.max(1,before-(k.n-xs)*RDMG)}
   refresh();save();sheet(`<h2>Raketenschlag auf ${SECT[k.s]}</h2><p>${k.n-xs} Raketen eingeschlagen${xs?`, ${xs} hat die gegnerische Raketenabwehr abgefangen`:''}. Stärke der Gegnerbasis: <b>${before} → ${S.npc[k.s]||0}</b>.</p><p class="sm">Jetzt ist ein Drohnenangriff leichter. Aber Vorsicht: Gegnerbasen rüsten mit der Zeit wieder auf.</p>`)}
@@ -1145,7 +1146,7 @@ const nearBase=i=>nb(i).includes(BASE);
 // Ware k an Feld j übergeben. Basis nimmt alles ins Lager. Gebäude nehmen ihre Zutaten,
 // alles andere reichen sie weiter.
 function accept(j,k,from){
-  if(isSink(j)){if((S.inv[k]||0)>=(k==='drohne'?dmax():capNow))return false;give({[k]:1});if(cnt)cnt[k]=(cnt[k]||0)+1;return true}
+  if(isSink(j)){if((S.inv[k]||0)>=capOf(k))return false;give({[k]:1});if(cnt)cnt[k]=(cnt[k]||0)+1;return true}
   const b=S.b[j];if(!b||b.k==='ausgeber')return false;
   if(b.k==='bahn'){if(b.it)return false;b.it={k,p:0,f:from};return true}
   const d=B[b.k];if(!d)return false;
@@ -1182,7 +1183,7 @@ function step(dt,count){
     if(b.bt>0){b.bt-=dt;b.s='wrong';continue}
     if(b.o.length>=CAP){b.s='full';continue}
     if(out&&out.drohne&&dNow()>=dmax()){b.s=dmax()?'dmax':'nosilo';b.p=0;continue}
-    if(out&&GOAL0[Object.keys(out)[0]]!=null){const it=Object.keys(out)[0];if(b.off||(S.inv[it]||0)>=(b.goal??GOAL0[it]??25)){b.s='paused';b.p=0;continue}}
+    if(out&&GOAL0[Object.keys(out)[0]]!=null){const it=Object.keys(out)[0];const gl=b.goal??GOAL0[it]??25;if(b.off||(gl>0&&(S.inv[it]||0)>=gl)){b.s='paused';b.p=0;continue}}
     b.p=Math.min(1,(b.p||0)+dt*P.r*b.l/t);b.s=P.r<1?'low':'ok';
     if(b.p<1)continue;
     if(d.cr&&(S.cr||0)<d.cr){b.w=(b.w||0)+dt;b.why='cr';if(b.w>2)b.s='wait';continue}
@@ -1302,7 +1303,7 @@ function renderTop(){{const pb=$('pvBtn');if(pb){const on=PV.state==='verbunden'
   pe.querySelector('i').style.width=Math.min(100,P.sup?P.dem/P.sup*100:100)+'%';
   pe.querySelector('b').textContent=P.dem>P.sup?`Überlastet: ${P.dem} gebraucht, nur ${P.sup} da`:`${P.dem} von ${P.sup} genutzt`;
   pe.classList.toggle('low',P.dem>P.sup);
-  setH($('inv'),Object.keys(IT).filter(k=>S.seen[k]).map(k=>`<div class="it${(S.inv[k]||0)>=capNow?' full':''}"><b><i class="dot k-${k}"></i>${fmt(S.inv[k]||0)}${k==='drohne'?'/'+dmax()+(dmax()?'':' (kein Silo)'):''}</b><span>${(S.inv[k]||0)>=capNow?'voll: '+IT[k][0]:IT[k][0]}</span></div>`).join(''));
+  setH($('inv'),Object.keys(IT).filter(k=>S.seen[k]).map(k=>`<div class="it${(S.inv[k]||0)>=capOf(k)?' full':''}"><b><i class="dot k-${k}"></i>${fmt(S.inv[k]||0)}${k==='drohne'?'/'+dmax()+(dmax()?'':' (kein Silo)'):''}</b><span>${(S.inv[k]||0)>=capNow?'voll: '+IT[k][0]:IT[k][0]}</span></div>`).join(''));
   const q=Q[S.q];
   setH($('quest'),q?`<small>Aufgabe ${S.q+1} von ${Q.length}</small>${q.t}`:'<small>Geschafft</small>Der Planet gehört dir. Baue weiter, so viel du willst!');
 }
@@ -1341,7 +1342,7 @@ function openInfo0(i){
     if(d.gen)h+=`<p>Erzeugt ${d.gen*b.l} Strom.</p>`;
     if(d.def)h+=`<p>Abwehr: ${d.def*b.l} · Reichweite: ${String(TR(b.l)).replace('.',',')} Felder (gestrichelter Kreis).${pw(+i)?'':' Zählt erst, wenn er ein Stromkabel hat.'}</p>`;
     if(d.pow||d.gen||d.def)h+=`<p>Strom: ${pw(+i)?'<b style="color:#ffd34d">an</b> (Kabel ist mit der Basis verbunden)':(S.cab&&S.cab[+i]?'<b style="color:#4aa8ff">aus</b>. Das Kabel unter dieser Maschine ist noch nicht mit der Basis verbunden.':'<b style="color:#4aa8ff">aus</b>. Hier liegt kein Kabel. Wähle „Kabel“ und lege eins unter diese Maschine und weiter bis zur Basis.')}</p>`;
-    if(d.out&&GOAL0[Object.keys(d.out)[0]]!=null){const it=Object.keys(d.out)[0],g=b.goal??GOAL0[it];h+=`<p><b>${IT[it][0]} bauen bis:</b> ${g} im Lager ${b.off?'<b style="color:#ffcc4d">(angehalten)</b>':''}</p><div class="btns">${(it==='rakete'?[5,10,25,50,100]:[10,25,50,100,200,400]).map(n=>`<button class="btn ${n===g?'':'sec'}" data-a="sgoal" data-i="${i}" data-n="${n}">${n}</button>`).join('')}</div><div class="btns"><button class="btn ${b.off?'':'sec'}" data-a="spause" data-i="${i}">${b.off?'▶ Weiter bauen':'⏸ Anhalten'}</button></div><p class="sm">Die Fabrik pausiert, sobald so viele im Lager liegen.</p>`}
+    if(d.out&&GOAL0[Object.keys(d.out)[0]]!=null){const it=Object.keys(d.out)[0],g=b.goal??GOAL0[it];h+=`<p><b>${IT[it][0]} bauen bis:</b> ${g||'ohne Grenze'}${g?' im Lager':''} ${b.off?'<b style="color:#ffcc4d">(angehalten)</b>':''}</p><div class="btns">${(it==='rakete'?[0,25,50,100,250]:[10,25,50,100,200,400]).map(n=>`<button class="btn ${n===g?'':'sec'}" data-a="sgoal" data-i="${i}" data-n="${n}">${n||'∞ ohne Grenze'}</button>`).join('')}</div><div class="btns"><button class="btn ${b.off?'':'sec'}" data-a="spause" data-i="${i}">${b.off?'▶ Weiter bauen':'⏸ Anhalten'}</button></div><p class="sm">Die Fabrik pausiert, sobald so viele im Lager liegen.</p>`}
     if(d.shield)h+=`<p>Schutzkreis: <b>${SR(b.l)} Felder</b> (blauer Kreis) · Trefferchance ${Math.round(Math.min(.95,.8+.03*b.l)*100)} % · Abfangraketen im Lager: <b>${S.inv.abfang||0}</b>${pw(+i)?'':' · <b style="color:#4aa8ff">ohne Strom wirkungslos</b>'}</p>`;
     if(d.disp){h+=`<p><b>Gibt aus:</b> ${b.item?IT[b.item][0]:'nichts gewählt'} · etwa ${String(Math.round(10/.6*(b.l||1))/10).replace('.',',')} pro Sekunde${b.s==='wait'?' · <b style="color:#ffcc4d">Lager ist leer</b>':b.s==='nocon'?' · <b style="color:#ff5a4a">Ausgang zeigt auf kein Band</b>':''}</p><div class="btns">${Object.keys(IT).filter(k=>S.seen[k]).map(k=>`<button class="btn ${b.item===k?'':'sec'}" style="padding:6px 10px" data-a="disp" data-i="${i}" data-k="${k}"><i class="dot k-${k}"></i> ${IT[k][0]} (${fmt(S.inv[k]||0)})</button>`).join('')}<button class="btn ${b.item?'sec':''}" data-a="disp" data-i="${i}" data-k="">Aus</button></div>`}
     if(d.hangar)h+=`<p>Platz für <b>${B.kaserne.hangar*b.l} Drohnen</b>. Alle Silos zusammen: ${dmax()} von höchstens ${DMAX}. Im Lager: ${S.inv.drohne||0}.${pw(+i)?'':' <b style="color:#4aa8ff">Ohne Strom zählt es nicht.</b>'}</p>`;
@@ -1556,7 +1557,7 @@ $('menuBtn').onclick=openMenu;$('pvBtn').onclick=openPvp;
 function openLager(){
   let h=`<h2>Lager</h2><p>Das Lager ist in deiner Basis. Alles, was über die Bänder dort ankommt, wird hier gesammelt. Platz je Sorte: <b>${capNow}</b> (mehr mit höherer Basis-Stufe oder einer Lagerhalle).</p><p>Du hast <span class="cr">${fmt(S.cr||0)} Credits</span>. Credits bekommst du, wenn du Waren verkaufst. Das Drohnen-Silo braucht sie für Drohnen.</p><p><b>Reserve für Maschinen:</b> So viel bleibt von jeder Sorte immer liegen. Maschinen direkt an der Basis nehmen nur, was darüber liegt. So hast du immer genug zum Bauen.</p><div class="btns">${[0,25,50,100,200].map(n=>`<button class="btn ${n===RSV()?'':'sec'}" data-a="rsv" data-n="${n}">${n}</button>`).join('')}</div>`;
   for(const k of Object.keys(IT).filter(k=>S.seen[k])){const n=Math.floor(S.inv[k]||0),pr=PRICE[k];
-    const cp=k==='drohne'?dmax():capNow;h+=`<div class="lrow"><span><i class="dot k-${k}"></i> <b>${IT[k][0]}</b>${pr?` <small class="sm">· 1 Stück = ${pr} Credits</small>`:''}</span><b>${n} / ${cp}</b><span class="bar"><i style="width:${Math.min(100,n/cp*100)}%;background:${IT[k][1]}"></i></span>`;
+    const cp=capOf(k);h+=`<div class="lrow"><span><i class="dot k-${k}"></i> <b>${IT[k][0]}</b>${pr?` <small class="sm">· 1 Stück = ${pr} Credits</small>`:''}</span><b>${cp===Infinity?n+' (ohne Grenze)':n+' / '+cp}</b><span class="bar"><i style="width:${cp===Infinity?100:Math.min(100,n/cp*100)}%;background:${IT[k][1]}"></i></span>`;
     if(pr)h+=`<div class="btns">${[10,100].filter(x=>x<=n).map(x=>`<button class="btn sec" data-a="sell" data-k="${k}" data-n="${x}">${x} verkaufen</button>`).join('')}${n>0?`<button class="btn" data-a="sell" data-k="${k}" data-n="${n}">Alle ${n} für ${n*pr} Credits</button>`:'<span class="sm">Nichts da</span>'}</div>`;
     h+='</div>'}
   sheet(h);
