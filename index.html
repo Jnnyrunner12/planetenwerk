@@ -339,7 +339,7 @@ const B={
  kaserne:{n:'Drohnen-Silo',cost:{platte:30,stein:25,draht:10},pow:1,hangar:60,col:'#ff7a7a',d:'Hangar für deine Kampfdrohnen: Platz für 60 Drohnen je Stufe (alle Silos zusammen höchstens 400). Von hier starten die Drohnen zu Angriffen und zur Verteidigung. Gebaut werden die Drohnen in der Drohnenfabrik, das Silo holt sie automatisch aus dem Lager. Mehrere Silos dürfen dicht nebeneinander stehen. Braucht ein Stromkabel.'},
  turm:{n:'Abwehrturm',cost:{platte:50,stein:60,draht:10},def:6,col:'#ff9a7a',d:'Schützt alles in seinem Kreis, wenn Gegner angreifen. Zählt wie 6 Drohnen je Stufe. Braucht ein Stromkabel. Jede Stufe macht den Kreis größer.'},
  mauer:{n:'Mauer',cost:{stein:20},wall:60,col:'#c8bfae',d:'Hält Bodentruppen auf. Panzer laufen um Mauern herum. Gibt es keinen anderen Weg, müssen sie die Mauer erst zerschießen. Verbessern macht sie stabiler. Beschädigte Mauern reparieren sich langsam von selbst.'},
- raketen:{nt:'ab Basis-Stufe 2',n:'Raketenwerfer',cost:{platte:60,stein:50,chip:5},pow:1,launch:6,col:'#ff8a4a',d:'Startrampe für Raketen. Jeder Werfer feuert bei einem Raketenschlag bis zu 6 Raketen je Stufe ab; mehrere Werfer nebeneinander feuern zusammen. Gebaut werden die Raketen in der Raketenfabrik, der Werfer holt sie automatisch aus dem Lager. Gegner, die in seinen orangen Kreis kommen (Drohnenschwärme und Panzer), beschießt er automatisch. Mit Raketen schwächst du außerdem eine Gegnerbasis aus der Ferne: Tippe auf das Gebiet und wähle „Raketenschlag“. Jede Rakete senkt die Stärke um 4. Braucht ein Stromkabel.',need:()=>bl()>=2},
+ raketen:{nt:'ab Basis-Stufe 2',n:'Raketenwerfer',cost:{platte:60,stein:50,chip:5},pow:1,launch:6,col:'#ff8a4a',d:'Startrampe für Raketen. Für einen Raketenschlag reicht ein Werfer, du kannst beliebig viele Raketen auf einmal abfeuern. Mehr Werfer und höhere Stufen verstärken die Abwehr. Gebaut werden die Raketen in der Raketenfabrik, der Werfer holt sie automatisch aus dem Lager. Gegner, die in seinen orangen Kreis kommen (Drohnenschwärme und Panzer), beschießt er automatisch. Mit Raketen schwächst du außerdem eine Gegnerbasis aus der Ferne: Tippe auf das Gebiet und wähle „Raketenschlag“. Jede Rakete senkt die Stärke um 4. Braucht ein Stromkabel.',need:()=>bl()>=2},
  abwehr:{nt:'ab Basis-Stufe 2',n:'Raketenschild',cost:{platte:60,chip:10,draht:30},pow:2,shield:1,col:'#7ad8ff',d:'Schützt alles in seinem blauen Kreis vor gegnerischen Raketen und schießt auch auf Panzer. Für jedes Ziel startet er eine Abfangrakete. Die Abfangraketen baut die Abfangfabrik, der Schild holt sie automatisch aus dem Lager. Braucht ein Stromkabel. Verbessern macht den Kreis größer und die Treffer sicherer.',need:()=>bl()>=2},
  lager:{nt:'ab Basis-Stufe 2',n:'Lagerhalle',cost:{platte:60,stein:80},cap:150,col:'#e3cf9f',d:'Mehr Platz im Lager: +150 je Sorte.',need:()=>bl()>=2}
 };
@@ -913,21 +913,21 @@ function gEnd(){const g=S.graid;S.graid=null;gF=null;S.nextRaid=Date.now()+(S.ow
   refresh();save();sheet(h)}
 // ===== Raketen: Schwächen eine Gegnerbasis aus der Ferne =====
 const RDMG=4,GOAL0={drohne:25,rakete:10,abfang:20};
-function fireRockets(s,n){if(S.strike||n<1||(S.inv.rakete||0)<n||n>launchCap())return false;S.inv.rakete-=n;const now=Date.now();S.strike={s,n,start:now,end:now+4500+Math.min(40,n)*120,x:Array.from({length:n},()=>s>=9&&Math.random()<.35)};SND.play('launch');save();return true}
+function fireRockets(s,n){if(S.strike||n<1||(S.inv.rakete||0)<n||!launchCap())return false;S.inv.rakete-=n;const now=Date.now();S.strike={s,n,start:now,end:now+4500+Math.min(40,n)*120,x:Array.from({length:n},()=>s>=9&&Math.random()<.35)};SND.play('launch');save();return true}
 function resolveStrike(){const k=S.strike;if(!k||Date.now()<k.end+600)return;S.strike=null;if(k.s===RIVAL){save();return toast('Deine Raketen sind bei '+SECT[RIVAL]+' angekommen. Das Ergebnis kommt gleich.')}const before=S.npc[k.s]||0,xs=(k.x||[]).filter(Boolean).length;if(before){S.npc[k.s]=Math.max(1,before-(k.n-xs)*RDMG)}
   refresh();save();sheet(`<h2>Raketenschlag auf ${SECT[k.s]}</h2><p>${k.n-xs} Raketen eingeschlagen${xs?`, ${xs} hat die gegnerische Raketenabwehr abgefangen`:''}. Stärke der Gegnerbasis: <b>${before} → ${S.npc[k.s]||0}</b>.</p><p class="sm">Jetzt ist ein Drohnenangriff leichter. Aber Vorsicht: Gegnerbasen rüsten mit der Zeit wieder auf.</p>`)}
 // ===== Gegnerische Raketenangriffe und dein Raketenschild =====
 const SR=l=>5+2*(l||1),GOAL1={abfang:20};
 function shieldsFor(t){const p=tcp(t);return Object.keys(S.b).map(Number).filter(i=>S.b[i].k==='abwehr'&&pw(i)&&S.owned.includes(REG[i])&&Math.hypot(tcp(i)[0]-p[0],tcp(i)[1]-p[1])<=SR(S.b[i].l))}
 function startERk(s,n,pid){if(s!==RIVAL&&!eOf(s,'erak').length)return false;const cand=Object.keys(S.b).map(Number).filter(i=>S.b[i].k!=='bahn'&&S.b[i].k!=='mauer'&&S.owned.includes(REG[i]));if(!cand.length)return false;
-  const rn=s===RIVAL?Math.max(1,Math.min(40,n)):Math.max(3,Math.min(16,Math.round(n*.25))),list=[];
-  for(let j=0;j<rn;j++){const t=cand[Math.floor(Math.random()*cand.length)],sh=shieldsFor(t);let it={t};
-    if(sh.length&&(S.inv.abfang||0)>0){const by=sh[Math.floor(Math.random()*sh.length)];S.inv.abfang--;it.by=by;it.int=Math.random()<Math.min(.95,.8+.03*S.b[by].l)}list.push(it)}
-  const now=Date.now();S.erk={s,list,start:now+2500,end:now+2500+(rn*.45+6)*1000,pvp:pid};return true}
+  const rn=s===RIVAL?Math.max(1,Math.min(1000,n)):Math.max(3,Math.min(16,Math.round(n*.25))),list=[];
+  const used={};for(let j=0;j<rn;j++){const t=cand[Math.floor(Math.random()*cand.length)],sh=shieldsFor(t);let it={t};
+    const shf=sh.filter(i=>(used[i]||0)<6*S.b[i].l);if(shf.length&&(S.inv.abfang||0)>0){const by=shf[Math.floor(Math.random()*shf.length)];used[by]=(used[by]||0)+1;S.inv.abfang--;it.by=by;it.int=Math.random()<Math.min(.95,.8+.03*S.b[by].l)}list.push(it)}
+  const now=Date.now();S.erk={s,list,start:now+2500,end:now+2500+(rn*Math.min(.45,10/rn)+6)*1000,gap:Math.min(.45,10/rn),pvp:pid};return true}
 function resolveERk(){const k=S.erk;if(!k||Date.now()<k.end+900)return;S.erk=null;S.nextRaid=Date.now()+(S.owned.length<4?4+Math.random()*2:2+Math.random()*1.5)*60000;
   const shot=k.list.filter(i=>i.int).length,miss=k.list.filter(i=>i.int===false).length,hits=k.list.filter(i=>!i.int),gone=[];let steal=0;if(k.pvp)pvSend({t:'rres',hits:hits.length,shot});
   for(const it of hits){if(it.t===BASE||!S.b[it.t]){if(it.t===BASE)steal++;continue}gone.push(bname(it.t));ruin(it.t)}
-  const lost={};if(steal)for(const x of['platte','draht','chip','stein']){const v=Math.floor((S.inv[x]||0)*.04*steal);if(v){S.inv[x]-=v;lost[x]=v}}
+  const lost={};if(steal)for(const x of['platte','draht','chip','stein']){const v=Math.floor((S.inv[x]||0)*Math.min(.6,.04*steal));if(v){S.inv[x]-=v;lost[x]=v}}
   SND.sting(hits.length?'lose':'win');refresh();save();
   sheet(`<h2 style="color:${hits.length?'#ff8a8a':'#3fd6c4'}">${hits.length?'Raketeneinschläge!':'Alle Raketen abgefangen!'}</h2><p>${k.list.length} Raketen aus ${SECT[k.s]}. Dein Raketenschild hat <b>${shot}</b> abgefangen${miss?`, ${miss} Abfangversuche gingen daneben`:''}.</p>`+
     (gone.length?`<p>Zerstört: <b>${gone.join(', ')}</b></p>`:'')+(Object.keys(lost).length?`<p>Treffer auf deine Basis, verloren:</p><div class="costs">${Object.entries(lost).map(([x,v])=>`<span class="c"><i class="dot k-${x}"></i>−${v} ${IT[x][0]}</span>`).join('')}</div>`:'')+
@@ -961,16 +961,16 @@ function pvMsg(d){if(!d||typeof d!=='object')return;
   if(d.t==='hi'||d.t==='st'){PV.rival=Object.assign(PV.rival||{},{name:String(d.name||'Rivale').slice(0,20),dr:pvInt(d.dr,400),rk:pvInt(d.rk,9999),sec:pvInt(d.sec,25),lv:pvInt(d.lv,5)});SECT[RIVAL]=PV.rival.name;pvRender();renderTop();if(d.t==='hi')pvStatus();return}
   // Eingehende Angriffe: werden nacheinander abgearbeitet, sobald gerade kein anderer Angriff läuft
   if(d.t==='atk'){const n=pvInt(d.n,400);if(n<1)return;S.pq=S.pq||[];S.pq.push({k:'d',n,id:String(d.id).slice(0,20)});save();SND.play('siren');toast((PV.rival&&PV.rival.name||'Dein Rivale')+' schickt '+n+' Drohnen!');return}
-  if(d.t==='rk'){const n=pvInt(d.n,40);if(n<1)return;S.pq=S.pq||[];S.pq.push({k:'r',n,id:String(d.id).slice(0,20)});save();SND.play('siren');toast((PV.rival&&PV.rival.name||'Dein Rivale')+' feuert '+n+' Raketen auf dich!');return}
+  if(d.t==='rk'){const n=pvInt(d.n,1000);if(n<1)return;S.pq=S.pq||[];S.pq.push({k:'r',n,id:String(d.id).slice(0,20)});save();SND.play('siren');toast((PV.rival&&PV.rival.name||'Dein Rivale')+' feuert '+n+' Raketen auf dich!');return}
   // Ergebnis eines eigenen Angriffs
   if(d.t==='res'){const o=S.pout&&S.pout[d.id];if(!o)return;delete S.pout[d.id];const surv=pvInt(d.surv,o.n),loot={};for(const k of['platte','draht','chip','stein'])if(d.loot&&d.loot[k])loot[k]=pvInt(d.loot[k],100000);const cr=pvInt(d.cr,1e7);
     give(loot);S.cr=(S.cr||0)+cr;S.inv.drohne=(S.inv.drohne||0)+surv;SND.sting(d.win?'win':'lose');refresh();save();
     sheet(d.win?`<h2>Sieg gegen ${SECT[RIVAL]}!</h2><p>Deine Drohnen haben seine Abwehr überrannt${d.hit?` und sein Gebäude <b>${String(d.hit).slice(0,30)}</b> zerstört`:''}. ${surv} von ${o.n} sind zurückgekommen.</p><p>Beute:</p><div class="costs">${costL(loot).replace(/ no/g,'')}${cr?`<span class="cr">+${cr} Credits</span>`:''}</div>`
       :`<h2 style="color:#ff8a8a">Angriff auf ${SECT[RIVAL]} gescheitert</h2><p>Seine Abwehr war zu stark. ${surv?surv+' Drohnen sind zurückgekommen.':'Alle '+o.n+' Drohnen sind verloren.'}</p>`);return}
-  if(d.t==='rres'){toast(`Raketenschlag auf ${SECT[RIVAL]}: ${pvInt(d.hits,40)} Treffer, ${pvInt(d.shot,40)} abgefangen.`);return}}
+  if(d.t==='rres'){toast(`Raketenschlag auf ${SECT[RIVAL]}: ${pvInt(d.hits,1000)} Treffer, ${pvInt(d.shot,1000)} abgefangen.`);return}}
 function pvAttack(n){if(PV.state!=='verbunden')return toast('Nicht verbunden.');n=pvInt(n,S.inv.drohne||0);if(n<1)return;const id=Math.random().toString(36).slice(2,10);
   S.inv.drohne-=n;S.pout=S.pout||{};S.pout[id]={n,t:Date.now()};const now=Date.now();S.pvo={n,start:now,end:now+9000};pvSend({t:'atk',n,id});SND.play('hatch');save();refresh();closeSheet();toast(n+' Drohnen fliegen los zu '+SECT[RIVAL]+'!')}
-function pvRockets(n){if(PV.state!=='verbunden')return toast('Nicht verbunden.');if(S.strike)return toast('Gerade läuft schon ein Raketenschlag.');n=Math.min(pvInt(n,S.inv.rakete||0),launchCap());if(n<1)return toast('Du brauchst Raketen und einen Raketenwerfer mit Strom.');
+function pvRockets(n){if(PV.state!=='verbunden')return toast('Nicht verbunden.');if(S.strike)return toast('Gerade läuft schon ein Raketenschlag.');n=launchCap()?pvInt(n,S.inv.rakete||0):0;if(n<1)return toast('Du brauchst Raketen und einen Raketenwerfer mit Strom.');
   S.inv.rakete-=n;const now=Date.now();S.strike={s:RIVAL,n,start:now,end:now+4500+Math.min(40,n)*120,x:[]};pvSend({t:'rk',n,id:Math.random().toString(36).slice(2,10)});SND.play('launch');save();closeSheet()}
 // Abwehr eines eingehenden Rivalen-Angriffs: Ergebnis zurückschicken
 function pvReport(r,o,lost,cr,hit){if(!r.pvp)return;const surv=o.win?0:Math.max(0,r.n-Math.round(r.n*Math.min(.85,o.d.sum/Math.max(1,r.n))));pvSend({t:'res',id:r.pvp,win:!o.win,surv,loot:lost||{},cr:cr||0,hit:hit||''})}
@@ -984,12 +984,12 @@ function pvSheetHTML(){const R=PV.rival;let h=`<h2>Mehrspieler (PvP)</h2>`;
     <div class="btns"><button class="btn sec" data-a="pvjoin">Beitreten</button></div>`;
   if(PV.state==='lade'||PV.state==='verbindet')return h+`<p>Verbinde … einen Moment.</p><div class="btns"><button class="btn sec" data-a="pvstop">Abbrechen</button></div>`;
   if(PV.state==='wartet')return h+`<p>Gib deinem Freund diesen Code:</p><p style="font-size:40px;font-weight:700;letter-spacing:.25em;color:var(--acc);margin:6px 0">${PV.code}</p><p class="sm">Er öffnet Planetenwerk, Menü ☰ → Mehrspieler → Code eingeben → „Beitreten“. Lass das Spiel bei dir solange offen.</p><div class="btns"><button class="btn sec" data-a="pvcopy">Code kopieren</button><button class="btn dan" data-a="pvstop">Abbrechen</button></div>`;
-  const dr=S.inv.drohne||0,rk=Math.min(S.inv.rakete||0,launchCap());
+  const dr=S.inv.drohne||0,rk=launchCap()?S.inv.rakete||0:0;
   h+=`<p><span class="tag" style="background:#3fd6c433;color:#3fd6c4">Verbunden</span> mit <b>${R?R.name:'…'}</b></p>`;
   if(R)h+=`<p class="sm">Sein Stand: ${R.dr} Drohnen, ${R.rk} Raketen, ${R.sec} Gebiete, Basis-Stufe ${R.lv}. Seine Abwehr (Türme, Schilde, Werfer) siehst du nicht.</p>`;
   h+=`<p style="margin-top:12px"><b>Mit Drohnen angreifen</b> (du hast ${dr})</p>${dr?`<div class="btns">${[...new Set([10,25,50,100,dr].filter(n=>n<=dr))].map(n=>`<button class="btn ${n===dr?'':'sec'}" data-a="pvatk" data-n="${n}">${n===dr&&n>10?'Alle '+n:n}</button>`).join('')}</div>`:'<p class="sm">Du hast keine Drohnen im Lager.</p>'}
     <p class="sm">Gewinnst du, klaust du ihm Rohstoffe und Credits, und deine überlebenden Drohnen kommen zurück.</p>
-    <p style="margin-top:12px"><b>Raketenschlag</b> (du kannst ${rk} abfeuern)</p>${rk?`<div class="btns">${[...new Set([1,5,10,rk].filter(n=>n<=rk))].map(n=>`<button class="btn sec" data-a="pvrk" data-n="${n}">${n===rk&&n>1?'Alle '+n:n}</button>`).join('')}</div>`:'<p class="sm">Du brauchst Raketen und einen Raketenwerfer mit Strom.</p>'}
+    <p style="margin-top:12px"><b>Raketenschlag</b> (du kannst ${rk} abfeuern)</p>${rk?`<div class="btns">${[...new Set([1,5,10,25,50,rk].filter(n=>n<=rk))].map(n=>`<button class="btn sec" data-a="pvrk" data-n="${n}">${n===rk&&n>1?'Alle '+n:n}</button>`).join('')}</div>`:'<p class="sm">Du brauchst Raketen und einen Raketenwerfer mit Strom.</p>'}
     <p class="sm">Jede Rakete, die nicht abgefangen wird, zerstört ein Gebäude bei ihm.</p><div class="btns"><button class="btn dan" data-a="pvstop">Verbindung trennen</button></div>`;
   return h}
 function pvRender(){if(!sheetEl.hidden&&sheetEl.dataset.pv==='1'){const y=sheetEl.scrollTop;sheet(pvSheetHTML());sheetEl.dataset.pv='1';sheetEl.scrollTop=y}}
@@ -1345,7 +1345,7 @@ function openInfo0(i){
     if(d.shield)h+=`<p>Schutzkreis: <b>${SR(b.l)} Felder</b> (blauer Kreis) · Trefferchance ${Math.round(Math.min(.95,.8+.03*b.l)*100)} % · Abfangraketen im Lager: <b>${S.inv.abfang||0}</b>${pw(+i)?'':' · <b style="color:#4aa8ff">ohne Strom wirkungslos</b>'}</p>`;
     if(d.disp){h+=`<p><b>Gibt aus:</b> ${b.item?IT[b.item][0]:'nichts gewählt'} · etwa ${String(Math.round(10/.6*(b.l||1))/10).replace('.',',')} pro Sekunde${b.s==='wait'?' · <b style="color:#ffcc4d">Lager ist leer</b>':b.s==='nocon'?' · <b style="color:#ff5a4a">Ausgang zeigt auf kein Band</b>':''}</p><div class="btns">${Object.keys(IT).filter(k=>S.seen[k]).map(k=>`<button class="btn ${b.item===k?'':'sec'}" style="padding:6px 10px" data-a="disp" data-i="${i}" data-k="${k}"><i class="dot k-${k}"></i> ${IT[k][0]} (${fmt(S.inv[k]||0)})</button>`).join('')}<button class="btn ${b.item?'sec':''}" data-a="disp" data-i="${i}" data-k="">Aus</button></div>`}
     if(d.hangar)h+=`<p>Platz für <b>${B.kaserne.hangar*b.l} Drohnen</b>. Alle Silos zusammen: ${dmax()} von höchstens ${DMAX}. Im Lager: ${S.inv.drohne||0}.${pw(+i)?'':' <b style="color:#4aa8ff">Ohne Strom zählt es nicht.</b>'}</p>`;
-    if(d.launch)h+=`<p>Abwehr-Reichweite: <b>${LR(b.l)} Felder</b> (oranger Kreis). Gegner darin werden automatisch beschossen. Feuert bis zu <b>${B.raketen.launch*b.l} Raketen</b> pro Schlag. Alle Werfer zusammen: ${launchCap()}. Raketen im Lager: ${S.inv.rakete||0}.</p>`;
+    if(d.launch)h+=`<p>Abwehr-Reichweite: <b>${LR(b.l)} Felder</b> (oranger Kreis). Gegner darin werden automatisch beschossen. Abwehrfeuer: eine Rakete alle ${String(Math.round(16/b.l)/10).replace('.',',')} Sekunden. Für Raketenschläge gibt es kein Limit. Raketen im Lager: ${S.inv.rakete||0}.</p>`;
     if(d.wall)h+=`<p>Stabilität: <b>${Math.round(b.hp??wallMax(b))} von ${wallMax(b)}</b>. Ein Panzer braucht allein etwa ${Math.round(wallMax(b)/GWDPS)} Sekunden, um sie zu zerschießen.</p>`;
     if(d.cap)h+=`<p>Gibt ${d.cap*b.l} mehr Platz je Sorte. Braucht keine Förderbänder.</p>`;
     if(d.pow)h+=`<p>Verbraucht ${d.pow*b.l} Strom.</p>`;
@@ -1359,7 +1359,7 @@ function openInfo0(i){
       if(nUp>1)h+=`<p style="margin-top:12px"><b>Ganze Bandstrecke</b> (${nUp} Felder auf Stufe ${L+1})</p><div class="costs">${costL(cc)}</div><div class="btns"><button class="btn" data-a="blall" data-i="${i}" ${has(cc)?'':'disabled'}>Ganze Strecke verbessern</button></div>`}}
   h+='<div class="btns">';
   if((d.t||d.gen||d.cap||d.def||d.wall||d.hangar||d.launch||d.shield||d.disp)&&b.l>=maxLv()&&b.l<5)h+=`<p class="sm" style="width:100%">Für Stufe ${b.l+1} muss erst deine Basis höher sein.</p>`;
-  if((d.t||d.gen||d.cap||d.def||d.wall||d.hangar||d.launch||d.shield||d.disp)&&b.l<maxLv()){const c=upC(d,b.l);h+=`<div style="width:100%"><b>Verbessern auf Stufe ${b.l+1}</b> (${d.disp?'gibt schneller aus':d.hangar?'Platz für mehr Drohnen':d.launch?'mehr Raketen pro Schlag':d.shield?'größerer Kreis, sicherer':d.wall?'stabiler':d.def?'stärker und größerer Kreis':d.cap?'mehr Lagerplatz':d.gen?'mehr Strom':'schneller'})<div class="costs">${costL(c)}</div></div><button class="btn" data-a="up" data-i="${i}" ${has(c)?'':'disabled'}>Verbessern</button>`}
+  if((d.t||d.gen||d.cap||d.def||d.wall||d.hangar||d.launch||d.shield||d.disp)&&b.l<maxLv()){const c=upC(d,b.l);h+=`<div style="width:100%"><b>Verbessern auf Stufe ${b.l+1}</b> (${d.disp?'gibt schneller aus':d.hangar?'Platz für mehr Drohnen':d.launch?'größerer Abwehrkreis, schnelleres Feuer':d.shield?'größerer Kreis, sicherer':d.wall?'stabiler':d.def?'stärker und größerer Kreis':d.cap?'mehr Lagerplatz':d.gen?'mehr Strom':'schneller'})<div class="costs">${costL(c)}</div></div><button class="btn" data-a="up" data-i="${i}" ${has(c)?'':'disabled'}>Verbessern</button>`}
   if(b.k!=='hafen')h+=`<div style="width:100%"><b>Abreißen</b> gibt zurück (Kosten der aktuellen Stufe ${b.l||1}):<div class="costs">${costL(lvC(b)).replace(/ no/g,'')}</div></div><button class="btn dan" data-a="del" data-i="${i}">Abreißen</button>`;
   sheet(h+'</div>');
 }
@@ -1379,7 +1379,7 @@ function openSector(s){
   const dis=t=>`<p style="color:#ff8a8a"><b>${t}</b></p><div class="btns"><button class="btn" disabled>${str?'Angreifen':'Gebiet erobern'}</button></div>`;
   if(str){const rk=S.inv.rakete||0;if(S.strike&&S.strike.s===s)h+=`<p><b>Raketen im Anflug!</b> ${S.strike.n} Raketen schlagen gleich ein.</p>`;
     else if(rk>0&&!S.strike&&!launchCap())h+=`<p class="sm">Du hast ${rk} Raketen, aber keinen Raketenwerfer mit Strom.</p>`;
-    else if(rk>0&&!S.strike)h+=`<p><b>Raketenschlag:</b> Du hast ${rk} Raketen, deine Werfer schaffen ${launchCap()} pro Schlag. Jede senkt die Stärke um ${RDMG}.${s>=9?' Diese Basis hat eine Raketenabwehr: Etwa jede dritte Rakete wird abgefangen.':''}</p><div class="btns">${[...new Set([1,5,10,Math.min(rk,launchCap())].filter(n=>n<=Math.min(rk,launchCap())))].map(n=>`<button class="btn sec" data-a="rk" data-s="${s}" data-n="${n}">${n===rk&&n>1?'Alle '+n:n} ${n===1?'Rakete':'Raketen'}</button>`).join('')}</div>`;
+    else if(rk>0&&!S.strike)h+=`<p><b>Raketenschlag:</b> Du hast ${rk} Raketen, du kannst alle auf einmal abfeuern. Jede senkt die Stärke um ${RDMG}.${s>=9?' Diese Basis hat eine Raketenabwehr: Etwa jede dritte Rakete wird abgefangen.':''}</p><div class="btns">${[...new Set([1,5,10,25,50,rk].filter(n=>n<=rk))].map(n=>`<button class="btn sec" data-a="rk" data-s="${s}" data-n="${n}">${n===rk&&n>1?'Alle '+n:n} ${n===1?'Rakete':'Raketen'}</button>`).join('')}</div>`;
     else if(!rk&&bl()>=2)h+=`<p class="sm">Tipp: Mit einem Raketenwerfer kannst du diese Basis vorher aus der Ferne schwächen.</p>`}
   if(str&&S.atk&&S.atk.s===s){const ok=dr>0&&canRe(dr);
     h+=`<p><b>Deine ${S.atk.n} Drohnen greifen hier an.</b> Das Ergebnis siehst du, wenn der Kampf vorbei ist.</p>`;
@@ -1889,7 +1889,7 @@ function drawFx(){
     if(e>=sh.fly){if(e-sh.fly<1000)boom(tx,ty,(e-sh.fly)/1000,sh.kind===0&&sh.j%3===0?1:0,0);continue}if(e<fxDt*1500)SND.play('launch');rkDraw(arcP(sh.from,tx,ty,sh.kind===2?.8:undefined),e/sh.fly,sh.j+(sh.kind?500:600),sh.kind)}}
   // Gegnerischer Raketenangriff: Dein Raketenschild schießt Abfangraketen hoch und holt sie in der Luft herunter
   if(S.erk){const k=S.erk,er=eOf(k.s,'erak')[0],hq=er!=null?tcp(er):hqOf(k.s),el=(now-k.start)/1000;
-    k.list.forEach((it,j)=>{const T=6,e=el-j*.45;if(e<0)return;const tp=tcp(it.t),tx=tp[0]+(hsh(j,7)-.5)*.3,ty=tp[1]+(hsh(j,8)-.5)*.3,P=arcP(hq,tx,ty);
+    k.list.forEach((it,j)=>{const T=6,e=el-j*(k.gap||.45);if(e<0)return;const tp=tcp(it.t),tx=tp[0]+(hsh(j,7)-.5)*.3,ty=tp[1]+(hsh(j,8)-.5)*.3,P=arcP(hq,tx,ty);
       if(it.int!=null){const qi=.72,mp=P(qi),ti=T*qi-1.1;if(e>=T*qi){boom(mp[0],mp[1],e-T*qi,0,it.int?0:1);if(it.int)return}
         else if(e>=ti){if(e-ti<fxDt*1.5)SND.play('launch');rkDraw(arcP(tcp(it.by),mp[0],mp[1],.8),(e-ti)/1.1,j+100,2)}}
       if(e>=T){boom(tx,ty,e-T,1,0);if(e-T<fxDt*2)fxScorch.push({x:tx,y:ty,t:now,r:.6});return}
