@@ -21,6 +21,7 @@
 [hidden]{display:none!important}
 #splash{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,#2a1410 0%,#0a0504 70%);transition:opacity 1.6s ease-in-out;cursor:pointer}
 #splash.out{opacity:0;pointer-events:none}
+.dsend{pointer-events:auto;display:block;margin:4px 0;font-size:14px;padding:8px 12px;background:#1b6f86;border:1px solid #5ad8ff;color:#fff}.dsend.on{background:#5ad8ff;color:#082028;animation:dsP 1s infinite alternate}@keyframes dsP{to{box-shadow:0 0 14px #5ad8ff}}
 #splash .sp-in{transition:transform 1.8s cubic-bezier(.5,0,.2,1),filter 1.6s}#splash.out .sp-in{transform:scale(1.12);filter:blur(6px)}
 .sp-bar{position:absolute;left:50%;bottom:9vh;width:min(46vw,220px);height:3px;margin-left:calc(min(46vw,220px)/-2);border-radius:2px;background:#ffffff14;overflow:hidden;opacity:0;animation:spF .8s 1.2s forwards}.sp-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3fd6c4,#ff8a3d);animation:spLoad 6.2s 1.2s cubic-bezier(.4,0,.3,1) forwards}@keyframes spLoad{to{width:100%}}
 .mapbox,.hud{transition:transform 2.2s cubic-bezier(.2,.7,.2,1),filter 2s ease-out,opacity 1.6s ease-out}body.intro .mapbox{transform:scale(1.14);filter:blur(5px) brightness(.35)}body.intro .hud{transform:translateY(-24px);opacity:0}
@@ -276,7 +277,7 @@ body.tx .silo::before,body.tx .silo::after{top:18%;bottom:18%;width:38%}body.tx 
     <div class="quest" id="quest"></div>
     <div class="pow" id="pow"><span>Strom</span><div class="bar"><i></i></div><b></b></div>
   </div>
-  <div class="hm"><div class="raid" id="raid" hidden></div><div class="battle" id="battle" hidden></div><div class="inv" id="inv" role="button" aria-label="Lager öffnen"></div></div>
+  <div class="hm"><div class="raid" id="raid" hidden></div><button class="btn dsend" id="dsend" hidden>🛸 Drohnen hinschicken</button><div class="battle" id="battle" hidden></div><div class="inv" id="inv" role="button" aria-label="Lager öffnen"></div></div>
   <div class="hr">
     <div class="stat"><b id="pct">6%</b> erobert<br><span id="slotN"></span></div>
     <b class="cr" id="crTop"></b>
@@ -861,6 +862,7 @@ function atkTime(s,n){const sps=mySilosP(),hq=hqOf(s),nPer=Math.ceil(Math.min(CA
 function atkRes(a){const str=S.npc[a.s]||0,r1=a.r1??.5,r2=a.r2??.5,win=a.n*(0.85+r1*0.3)>=str;return{str,win,lost:win?Math.min(a.n,Math.round(str*(0.55+r2*0.3))):a.n}}
 function raidRes(r){const d=defense(r.t,r.n),win=d.sum>=r.n;return{d,win,lost:win?Math.min(d.dr,Math.max(0,Math.round((r.n-(d.K||0))*0.5)-d.tw)):d.dr}}
 function attack(s,n){
+  if(S.raid||S.graid||S.erk){toast('Du wirst gerade angegriffen! Deine Drohnen bleiben zur Verteidigung hier.');return}
   if(S.atk||n<1||(S.inv.drohne||0)<n)return;
   SND.play('hatch');S.inv.drohne-=n;const now=Date.now();S.atk={s,n,n0:n,re:[],start:now,end:now+atkTime(s,n)*1000,r1:Math.random(),r2:Math.random()};save();render();closeSheet();centerOn(BASE);toast(`${n} Drohnen starten aus deinen Silos Richtung ${SECT[s]}. Schau zu!`);
 }
@@ -894,7 +896,7 @@ function ruin(i){const b=S.b[i];if(!b||b.k==='basis')return;S.ru=S.ru||{};S.ru[i
 const repC=q=>{const a=spentEst(q),c={};for(const k in a)c[k]=Math.max(1,Math.ceil(a[k]*.4));return c};
 const bname=i=>i===BASE?'deine Basis':S.b[i]?B[S.b[i].k].n:'das Gebiet '+SECT[REG[i]];
 // ===== Bodentruppen: Panzer marschieren über die Karte zum Ziel. Mauern lenken sie um oder halten sie auf. =====
-const GSPD=.5,GHP=30,GWDPS=3,TDPS=4,DDPS=.35,GKILL=.06,GARR=3;
+const SWV=2.2,SWR=2.6,SWL=7,GSPD=.5,GHP=30,GWDPS=3,TDPS=4,DDPS=.35,GKILL=.06,GARR=3;
 const wallMax=b=>Math.round(B.mauer.wall*Math.pow(b.l||1,1.5));
 const isWall=j=>!!(S.b[j]&&S.b[j].k==='mauer'&&S.owned.includes(REG[j]));
 function gCost(j){if(REG[j]<0||S.m[j]==='fels')return Infinity;return isWall(j)?15:S.b[j]&&S.b[j].k!=='bahn'&&j!==(S.graid&&S.graid.t)?3:1}
@@ -907,12 +909,12 @@ function gField(t){const d=new Float32Array(N*N).fill(1e9);d[t]=0;const H=[[0,t]
 function gEnsure(){const g=S.graid;const key=g.t+'|'+Object.keys(S.b).filter(k=>isWall(+k)).join(',');if(key!==gFK||!gF){gFK=key;gF=gField(g.t);for(const u of g.units)u.n=undefined}}
 const gNext=i=>{let b=null,bd=1e9;const t=S.graid&&S.graid.t;for(const j of nb(i)){const c=gCost(j);if(c===Infinity)continue;const v=gF[j]+(j===t?1:c);if(v<bd){bd=v;b=j}}return bd<1e9?b:null};
 const gPos=u=>{const a=tcp(u.i);if(u.p>0&&u.n!=null){const b=tcp(u.n);return[a[0]+(b[0]-a[0])*u.p,a[1]+(b[1]-a[1])*u.p]}return a};
-let fxGD=[],fxMis=[],gDr=[],gDrT=0;
+let fxGD=[],fxMis=[],gDr=[],gDrT=0,sendMode=false;
 function startGround(s,t,n){const hq=Object.keys(S.e||{}).find(k=>S.e[k].s===s&&S.e[k].k==='ehq');let sp=hq!=null?+hq:CELLS[s][0];
   const f=gField(t);if(!(f[sp]<1e9)){const c=CELLS[s].filter(i=>f[i]<1e9).sort((a,b)=>f[a]-f[b]);if(!c.length)return false;sp=c[c.length>>1]}
   S.graid={s,t,sp,n0:n,units:[],warn:45,arr:0,killed:0,dl:0,dlost:0,start:Date.now()};gF=null;return true}
 function gTick(dt){const g=S.graid;if(!g)return;
-  if(g.warn>0){g.warn-=dt;if(g.warn<=0){for(let k=0;k<g.n0;k++)g.units.push({i:g.sp,p:-k*2.6,hp:GHP})}return}
+  if(g.warn>0){g.warn-=dt;if(g.warn<=0){for(let k=0;k<g.n0;k++)g.units.push({i:g.sp,p:-k*2.6,hp:GHP})}}
   gEnsure();const live=g.units.filter(u=>u.hp>0&&!u.done);
   for(const u of live){if(u.p<0){u.p+=dt*GSPD*2;if(u.p>0)u.p=0;continue}
     if(u.n===undefined)u.n=gNext(u.i);const nx=u.n;if(nx==null){u.done=1;g.arr++;continue}
@@ -930,9 +932,15 @@ function gTick(dt){const g=S.graid;if(!g)return;
   for(const k in S.b){const b=S.b[k],i=+k;if(b.k!=='raketen'||!pw(i)||!S.owned.includes(REG[i]))continue;b.cd=(b.cd||0)-dt;if(b.cd>0||(S.inv.rakete||0)<1)continue;
     let best=-1,bd=1e9;g.units.forEach((u,ui)=>{if(u.hp<=0||u.done||u.p<0||u.hp-pend(ui)<=0)return;const up=gPos(u),lp=tcp(i);if(Math.hypot(up[0]-lp[0],up[1]-lp[1])>LR(b.l))return;if(gF[u.i]<bd){bd=gF[u.i];best=ui}});
     if(best>=0){S.inv.rakete--;b.cd=3/b.l;g.mh.push({u:best,w:1.2,from:i,dmg:30});fxMis.push({from:tcp(i),u:best,t:Date.now(),kind:0,dur:1200})}}
-  // Drohnen aus dem Lager greifen Panzer an, die in dein Gebiet eindringen; dabei gehen auch Drohnen verloren
-  const dr=S.inv.drohne||0,inside=act.filter(u=>u.hp>0&&S.owned.includes(REG[u.i]));
-  if(dr>0&&inside.length){if(!g.ct)g.ct=Date.now();inside.sort((a,b)=>gF[a.i]-gF[b.i]);const fly=(Date.now()-g.ct)/1000;if(fly>2){const per=DDPS*dr*dt/inside.length;for(const u of inside)u.hp-=per}g.dl+=GKILL*inside.length*dt;while(g.dl>=1&&(S.inv.drohne||0)>0){S.inv.drohne--;g.dl--;g.dlost++}}
+  // Drohnenschwarm: startet aus den Silos, fliegt zum Sammelpunkt (Standard: das Ziel der Panzer) und greift jeden Panzer in seiner Nähe an
+  const dr=S.inv.drohne||0;
+  if(!g.sw&&dr>0&&(g.warn<=0||g.rally)){const ps=mySilosP();g.sw={x:ps.reduce((q,p)=>q+p[0],0)/ps.length,y:ps.reduce((q,p)=>q+p[1],0)/ps.length}}
+  if(g.sw&&dr<=0)g.sw=null;
+  if(g.sw){const sw=g.sw,rp=g.rally||tcp(g.t);let tg=null,bd=1e9;
+    for(const u of act){if(u.hp<=0)continue;const p=gPos(u);if(Math.hypot(p[0]-rp[0],p[1]-rp[1])>SWL&&Math.hypot(p[0]-sw.x,p[1]-sw.y)>SWR)continue;const d=Math.hypot(p[0]-sw.x,p[1]-sw.y);if(d<bd){bd=d;tg=p}}
+    const go=tg||rp,dx=go[0]-sw.x,dy=go[1]-sw.y,ds=Math.hypot(dx,dy),mv=SWV*dt;if(ds>(tg?.5:.05)){const k=Math.min(1,mv/ds);sw.x+=dx*k;sw.y+=dy*k}
+    const near=act.filter(u=>u.hp>0&&Math.hypot(gPos(u)[0]-sw.x,gPos(u)[1]-sw.y)<=SWR);
+    if(near.length){const per=DDPS*dr*dt/near.length;for(const u of near)u.hp-=per;g.dl+=GKILL*near.length*dt;while(g.dl>=1&&(S.inv.drohne||0)>0){S.inv.drohne--;g.dl--;g.dlost++}}}
   for(const u of live)if(u.hp<=0&&!u.dead){u.dead=1;g.killed++;const p=gPos(u);fxGD.push({x:p[0],y:p[1],t:Date.now()})}
   if(!g.hit&&g.arr>=GARR){g.hit=1;if(g.t!==BASE&&S.b[g.t]){const p=tcp(g.t);fxGD.push({x:p[0],y:p[1],t:Date.now(),big:1});g.hitName=bname(g.t);ruin(g.t);net()}}
   if(g.units.length&&g.units.every(u=>u.hp<=0||u.done))gEnd()}
@@ -1326,6 +1334,7 @@ function renderTools(){
   list.forEach(([k])=>knownTools.add(k));
 }
 function renderTop(){{const pb=$('pvBtn');if(pb){const on=PV.state==='verbunden';if(pb.hidden===on)pb.hidden=!on;if(on)setH(pb,'⚔ '+(PV.rival?PV.rival.name:''))}}
+  {const ds=$('dsend');ds.hidden=!(S.graid&&(S.inv.drohne||0)>0);ds.classList.toggle('on',!!sendMode);if(ds.hidden)sendMode=false;ds.textContent=sendMode?'🛸 Tippe auf die Karte …':'🛸 Drohnen hinschicken'}
   {const e=$('raid');if(S.erk){const k=S.erk;e.hidden=false;e.textContent=`Raketenangriff aus ${SECT[k.s]}! ${k.list.length} Raketen im Anflug · ${k.list.filter(i=>i.int!=null).length} werden vom Raketenschild bekämpft`}else if(S.graid){const g=S.graid;e.hidden=false;e.textContent=g.warn>0?`Bodentruppen aus ${SECT[g.s]}! ${g.n0} Panzer starten in ${Math.ceil(g.warn)} Sek. · Ziel: ${bname(g.t)} · Weg: rote Linie`:`Bodenangriff aus ${SECT[g.s]}! ${g.n0-g.killed-g.arr} Panzer unterwegs · ${g.arr} von ${GARR} am Ziel`}else if(S.raid){const t=Math.max(0,Math.ceil((S.raid.end-Date.now())/1000));e.hidden=false;e.textContent=Date.now()>=S.raid.end?`Kampf bei ${S.raid.t!=null&&S.raid.t!==BASE&&S.b[S.raid.t]?bname(S.raid.t):'deiner Basis'}! ${S.raid.n} Gegner-Drohnen gegen deine Abwehr (${defense(S.raid.t,S.raid.n).sum})`:`Angriff aus ${SECT[S.raid.s]}! ${S.raid.n} Drohnen fliegen auf ${S.raid.t!=null&&S.raid.t!==BASE&&S.b[S.raid.t]?bname(S.raid.t):'deine Basis'} zu · Abwehr dort ${defense(S.raid.t,S.raid.n).sum}`}else e.hidden=true}
   setH($('crTop'),fmt(S.cr||0)+' Credits');
   if(S.atk){const e=$('lab'+S.atk.s);if(e){e.classList.add('atk');const t=Math.max(0,Math.ceil((S.atk.end-Date.now())/1000));e.querySelector('.lt').textContent=t>0?`Angriff: ${S.atk.n} Drohnen im Anflug`:`Kampf läuft! ${S.atk.n} Drohnen`}}
@@ -1524,6 +1533,7 @@ function rotStep(){const i=rotI,b=S.b[i];if(!b)return hideRot();const ds=dirsOf(
 mapEl.addEventListener('click',e=>{
   const rc=e.target.closest('#rotc button');if(rc){e.stopPropagation();if(rc.dataset.r==='rot')rotStep();else{SND.play('coin');hideRot()}return}
   if(rotI>=0&&!e.target.closest('#rotc'))hideRot();
+  if(sendMode&&S.graid){const tt=e.target.closest('.tile')||document.elementsFromPoint(e.clientX,e.clientY).find(q=>q.classList&&q.classList.contains('tile'));if(tt){sendMode=false;S.graid.rally=tcp(+tt.dataset.i);save();refresh();SND.play('hatch');return toast('Deine Drohnen fliegen dorthin, schwärmen dort und greifen jeden Panzer in der Nähe an.')}}
   const L=e.target.closest('.lock');if(L)return openSector(+L.dataset.s);
   const t=e.target.closest('.tile');if(!t)return;const i=+t.dataset.i,b=S.b[i];
   if(!S.owned.includes(REG[i]))return openSector(REG[i]);
@@ -1584,7 +1594,7 @@ sheetEl.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)
   if(act==='ask'){a.parentElement.innerHTML=`<span style="width:100%">${w==='neu'?'Wirklich neu anfangen? ':''}Alles in Spielstand ${n} geht verloren.</span><button class="btn dan" data-a="do" data-n="${n}" data-w="${w}">${w==='neu'?'Ja, neu starten':'Ja, löschen'}</button><button class="btn sec" data-a="menu">Abbrechen</button>`;return}
   if(act==='do'){delSlot(n);if(w==='neu'){S=fresh();tool='info';knownTools=new Set();closeSheet();refresh();save();toast('Neues Spiel in Spielstand '+n+' gestartet.')}else{openMenu();toast('Spielstand '+n+' gelöscht.')}}
 });
-$('menuBtn').onclick=openMenu;$('pvBtn').onclick=openPvp;
+$('menuBtn').onclick=openMenu;$('dsend').onclick=()=>{sendMode=!sendMode;refresh();if(sendMode)toast('Tippe auf die Stelle, wohin deine Drohnen fliegen sollen.')};$('pvBtn').onclick=openPvp;
 function openLager(){
   let h=`<h2>Lager</h2><p>Das Lager ist in deiner Basis. Alles, was über die Bänder dort ankommt, wird hier gesammelt. Platz je Sorte: <b>${capNow}</b> (mehr mit höherer Basis-Stufe oder einer Lagerhalle).</p><p>Du hast <span class="cr">${fmt(S.cr||0)} Credits</span>. Credits bekommst du, wenn du Waren verkaufst. Das Drohnen-Silo braucht sie für Drohnen.</p><p><b>Reserve für Maschinen:</b> So viel bleibt von jeder Sorte immer liegen. Maschinen direkt an der Basis nehmen nur, was darüber liegt. So hast du immer genug zum Bauen.</p><div class="btns">${[0,25,50,100,200].map(n=>`<button class="btn ${n===RSV()?'':'sec'}" data-a="rsv" data-n="${n}">${n}</button>`).join('')}</div>`;
   for(const k of Object.keys(IT).filter(k=>S.seen[k])){const n=Math.floor(S.inv[k]||0),pr=PRICE[k];
@@ -1684,7 +1694,7 @@ function fxBox(){const P=[];
   const m=7;return[Math.max(0,Math.floor(x0-m)),Math.max(0,Math.floor(y0-m)),Math.min(N,Math.ceil(x1+m)),Math.min(N,Math.ceil(y1+m))]}
 // Kampf-Effekte auf einer Leinwand, die IN der Karte liegt. So scrollt sie mit der Karte mit und wackelt nicht.
 function fxCtx(){
-  const busy=S.atk||S.raid||S.graid||S.strike||S.erk||(S.pvo&&Date.now()<S.pvo.end)||fxRet.length||fxGD.length;
+  const busy=gDr.length||S.atk||S.raid||S.graid||S.strike||S.erk||(S.pvo&&Date.now()<S.pvo.end)||fxRet.length||fxGD.length;
   if(!fxC){fxC=document.createElement('canvas');fxC.className='fxc'}
   if(!busy){fxShots.length=0;fxScorch.length=0;if(fxDrawn){const c=fxC.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,fxC.width,fxC.height);fxDrawn=false}fxC.style.display='none';return null}
   if(fxC.parentNode!==mapEl)mapEl.appendChild(fxC);fxC.style.display='';
@@ -1879,7 +1889,22 @@ function drawFx(){
       else{const d=(e-q.T)/.5;if(d>=1)continue;x=q.sp[0];y=q.sp[1];an=-Math.PI/2;sc=1-.75*d}
       h+=drone(x,y,an,rt.me,sc)}}
   // Bodentruppen: Weg (rote Linie), Panzer, Mauer-Schäden, Turmfeuer und Drohnen, die eindringende Panzer jagen
-  if(!S.graid&&gDr.length)gDr=[];
+  const drawGDr=(sw,act)=>{let out='';const mss=mySilo(),home=k=>mss[k%mss.length],fdt=Math.min(.1,Math.max(0,(now-(gDrT||now))/1000));gDrT=now;
+    const want=sw?Math.min(CAPD,S.inv.drohne||0):0;
+    while(gDr.length<want){const k=gDr.length,sp=home(k);gDr.push({x:sp[0],y:sp[1]-.15,w:Math.min(2.5,k*.025),a:-1.57,k})}
+    if(want&&gDr.length>want){for(const d of gDr.slice(want))fxGD.push({x:d.x,y:d.y,t:Date.now()});gDr.length=want}
+    const tp=sw&&act?act.filter(u=>u.hp>0&&Math.hypot(gPos(u)[0]-sw.x,gPos(u)[1]-sw.y)<=SWR).map(gPos):[],ms=[];fN=Math.max(12,gDr.length);
+    if(gDr.some(d=>d.w>0||d.hm))out+=hatches(mss,1);
+    for(const d of gDr){if(d.w>0){d.w-=fdt;continue}
+      let o;if(sw){o=orbit([sw.x,sw.y],d.k,tp.length?1.1:1.5,.9,7)}else{const sp=home(d.k);o=[sp[0],sp[1]-.15,d.a]}
+      const dx=o[0]-d.x,dy=o[1]-d.y,ds=Math.hypot(dx,dy),mv=(sw?3.4:3.2)*fdt;d.hm=!sw&&ds<1.2;
+      if(ds<=Math.max(mv,.04)){d.x=o[0];d.y=o[1];d.a=o[2];if(!sw)d.gone=1}else{d.x+=dx/ds*mv;d.y+=dy/ds*mv;d.a=Math.atan2(dy,dx)}
+      if(!d.gone){ms.push([d.x,d.y,d.a,d.k,1]);drone(d.x,d.y,d.a,1,1)}}
+    if(!sw)gDr=gDr.filter(d=>!d.gone&&d.w<=0);
+    if(tp.length)engage(ms,tp,'lm',7);
+    if(sw&&S.graid&&S.graid.rally){const rp=S.graid.rally,pu=.5+.5*Math.sin(t*4);X.save();X.strokeStyle=`rgba(90,220,255,${.5+.4*pu})`;X.lineWidth=.06;X.setLineDash([.2,.14]);X.beginPath();X.arc(rp[0],rp[1],.7+.15*pu,0,6.283);X.stroke();X.restore()}
+    return out};
+  if(!S.graid&&gDr.length){h+=drawGDr(null,null)}
   if(S.graid){const g=S.graid,tg=tcp(g.t);if(!gF||gFK.split('|')[0]!==String(g.t))gEnsure();
     {const pts=[];let i=g.sp,c=0;while(i!=null&&c++<400){pts.push(tcp(i));if(i===g.t||gF[i]<=0)break;i=gNext(i)}
       X.save();X.setLineDash([.22,.16]);X.lineDashOffset=-t*.8;X.strokeStyle=g.warn>0?'rgba(255,70,70,.85)':'rgba(255,70,70,.45)';X.lineWidth=.09;X.lineCap='round';X.beginPath();pts.forEach(([a,b],k)=>k?X.lineTo(a,b):X.moveTo(a,b));X.stroke();X.restore();
@@ -1895,19 +1920,8 @@ function drawFx(){
       if(u.hp<GHP){X.fillStyle='rgba(0,0,0,.6)';X.fillRect(p[0]-.22,p[1]-.42,.44,.07);X.fillStyle='#ff5a5a';X.fillRect(p[0]-.21,p[1]-.415,.42*Math.max(0,u.hp/GHP),.05)}
       if(u.atk&&hsh(u.i,tick)<.5)line([p[0]+Math.cos(a)*.25,p[1]+Math.sin(a)*.25],tcp(u.n),'le','U'+u.i+':'+g.units.indexOf(u))}
     for(const k in S.b){const b=S.b[k],i=+k;if(b.k!=='turm'||!pw(i)||hsh(tick,i)>=.8)continue;const tp=tcp(i);let best=null,bd=TR(b.l);for(const u of act){const p=gPos(u),d=Math.hypot(p[0]-tp[0],p[1]-tp[1]);if(d<=bd){bd=d;best=p}}if(best)line(tp,best,'lt','GT'+i)}
-    const inside=act.filter(u=>S.owned.includes(REG[u.i])),dr=Math.min(CAPD,S.inv.drohne||0);
-    {const want=inside.length&&g.ct?dr:0,mss=mySilo(),home=k=>mss.length?mss[k%mss.length]:tcp(BASE),fdt=Math.min(.1,Math.max(0,(now-(gDrT||now))/1000));gDrT=now;
-      if(want){inside.sort((a,b)=>gF[a.i]-gF[b.i]);const el=(now-g.ct)/1000;h+=hatches(mss,el<.5?el/.5:1)}
-      while(gDr.length<want){const k=gDr.length,sp=home(k);gDr.push({x:sp[0],y:sp[1]-.15,w:Math.min(3,k*.03),a:0,k})}
-      if(want&&gDr.length>want)gDr.length=want;
-      const tp=inside.map(gPos),ms=[];fN=gDr.length;
-      for(const d of gDr){if(d.w>0){d.w-=fdt;continue}
-        let o;if(want){o=orbit(tp[d.k%tp.length],d.k,1.4,.9,7)}else{const sp=home(d.k);o=[sp[0],sp[1]-.15,d.a]}
-        const dx=o[0]-d.x,dy=o[1]-d.y,ds=Math.hypot(dx,dy),mv=(want?2.6:3.2)*fdt;
-        if(ds<=Math.max(mv,.05)){d.x=o[0];d.y=o[1];d.a=o[2];if(!want)d.gone=1}else{d.x+=dx/ds*mv;d.y+=dy/ds*mv;d.a=Math.atan2(dy,dx)}
-        if(!d.gone){ms.push([d.x,d.y,d.a,d.k,1]);drone(d.x,d.y,d.a,1,1)}}
-      if(!want)gDr=gDr.filter(d=>!d.gone&&d.w<=0);
-      if(want)engage(ms,tp,'lm',7)}
+    const dr=Math.min(CAPD,S.inv.drohne||0);
+    h+=drawGDr(g.sw,act);
     fxMis=fxMis.filter(m=>now-m.t<(m.dur||900));for(const m of fxMis){const u=g.units[m.u];if(!u)continue;const to=gPos(u),q=(now-m.t)/(m.dur||900);rkDraw(arcP(m.from,to[0],to[1],m.kind===0?2:1.2),q,m.u+300,m.kind??2);if(q>.93)boom(to[0],to[1],(q-.93)*.9,0,1)}
     fxGD=fxGD.filter(e=>now-e.t<1600);for(const e of fxGD)boom(e.x,e.y,(now-e.t)/1000,e.big?1:0,e.big?undefined:0);
     if(g.warn<=0)bat=[dr+g.dlost,S.inv.drohne||0,g.n0,g.n0-g.killed-g.arr]}
