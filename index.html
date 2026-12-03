@@ -1889,6 +1889,12 @@ function drawFx(){
       else{const d=(e-q.T)/.5;if(d>=1)continue;x=q.sp[0];y=q.sp[1];an=-Math.PI/2;sc=1-.75*d}
       h+=drone(x,y,an,rt.me,sc)}}
   // Bodentruppen: Weg (rote Linie), Panzer, Mauer-Schäden, Turmfeuer und Drohnen, die eindringende Panzer jagen
+  const arcP=(s0,tx,ty,H0)=>q=>{const d=Math.hypot(tx-s0[0],ty-s0[1]),H=H0??Math.max(1.5,d*.4),qq=q*q*(3-2*q);return[s0[0]+(tx-s0[0])*qq,s0[1]+(ty-s0[1])*qq-Math.sin(Math.PI*q)*H]};
+  const rkDraw=(P,q,j,kind)=>{const p=P(q),p2=P(Math.min(1,q+.01)),sc=kind===2?1.15:1;
+    if(kind===2){X.save();X.globalAlpha=.85;const g0=P(q);X.fillStyle='rgba(90,200,255,.35)';X.beginPath();X.arc(g0[0],g0[1],.22,0,6.283);X.fill();X.restore()}
+    for(let z=1;z<=(kind===2?9:6);z++){const qq=q-z*.025;if(qq<0)break;const sp=P(qq);X.fillStyle=kind===2?`rgba(120,210,255,${(.6*(1-z/10)).toFixed(3)})`:`rgba(200,190,180,${(.35*(1-z/7)).toFixed(3)})`;X.beginPath();X.arc(sp[0],sp[1],(.05+z*.022)*sc,0,6.283);X.fill()}
+    const a=Math.atan2(p2[1]-p[1],p2[0]-p[0]);X.save();X.translate(p[0],p[1]);X.rotate(a);X.scale(sc,sc);X.fillStyle=kind===2?'#9ae6ff':'#ffb347';X.beginPath();X.moveTo(-.14,0);X.lineTo(-.3-.06*Math.sin(t*40+j),.035);X.lineTo(-.3,-.035);X.closePath();X.fill();
+    X.fillStyle=kind===1?'#4a1418':'#e8e4dc';X.fillRect(-.14,-.04,.24,.08);X.fillStyle=kind===1?'#ff3b3b':kind===2?'#3fb8ff':'#e23a2a';X.beginPath();X.moveTo(.1,-.04);X.lineTo(.17,0);X.lineTo(.1,.04);X.closePath();X.fill();X.fillStyle='#7a8088';X.fillRect(-.15,-.07,.05,.14);X.restore()};
   const drawGDr=(sw,act)=>{let out='';const mss=mySilo(),home=k=>mss[k%mss.length],fdt=Math.min(.1,Math.max(0,(now-(gDrT||now))/1000));gDrT=now;
     const want=sw?Math.min(CAPD,S.inv.drohne||0):0;
     while(gDr.length<want){const k=gDr.length,sp=home(k);gDr.push({x:sp[0],y:sp[1]-.15,w:Math.min(2.5,k*.025),a:-1.57,k})}
@@ -1927,11 +1933,6 @@ function drawFx(){
     if(g.warn<=0)bat=[dr+g.dlost,S.inv.drohne||0,g.n0,g.n0-g.killed-g.arr]}
   // Raketenschlag: Raketen steigen von deinen Werfern auf, fliegen im Bogen und schlagen in der Gegnerbasis ein
   // Raketen zeichnen: Rauchspur, Flamme, Körper. Art 0 = deine, 1 = gegnerische, 2 = Abfangrakete
-  const arcP=(s0,tx,ty,H0)=>q=>{const d=Math.hypot(tx-s0[0],ty-s0[1]),H=H0??Math.max(1.5,d*.4),qq=q*q*(3-2*q);return[s0[0]+(tx-s0[0])*qq,s0[1]+(ty-s0[1])*qq-Math.sin(Math.PI*q)*H]};
-  const rkDraw=(P,q,j,kind)=>{const p=P(q),p2=P(Math.min(1,q+.01)),sc=kind===2?.75:1;
-    for(let z=1;z<=6;z++){const qq=q-z*.025;if(qq<0)break;const sp=P(qq);X.fillStyle=kind===2?`rgba(200,230,255,${(.35*(1-z/7)).toFixed(3)})`:`rgba(200,190,180,${(.35*(1-z/7)).toFixed(3)})`;X.beginPath();X.arc(sp[0],sp[1],(.05+z*.022)*sc,0,6.283);X.fill()}
-    const a=Math.atan2(p2[1]-p[1],p2[0]-p[0]);X.save();X.translate(p[0],p[1]);X.rotate(a);X.scale(sc,sc);X.fillStyle=kind===2?'#9ae6ff':'#ffb347';X.beginPath();X.moveTo(-.14,0);X.lineTo(-.3-.06*Math.sin(t*40+j),.035);X.lineTo(-.3,-.035);X.closePath();X.fill();
-    X.fillStyle=kind===1?'#4a1418':'#e8e4dc';X.fillRect(-.14,-.04,.24,.08);X.fillStyle=kind===1?'#ff3b3b':kind===2?'#3fb8ff':'#e23a2a';X.beginPath();X.moveTo(.1,-.04);X.lineTo(.17,0);X.lineTo(.1,.04);X.closePath();X.fill();X.fillStyle='#7a8088';X.fillRect(-.15,-.07,.05,.14);X.restore()};
   // Dein Raketenschlag (starke Gegnerbasen fangen einen Teil ab)
   if(S.strike){const k=S.strike,hq=hqOf(k.s),src=Object.keys(S.b).filter(x=>S.b[x].k==='raketen').map(x=>tcp(+x)),srcs=src.length?src:[tcp(BASE)],m=Math.min(40,k.n),el=(now-k.start)/1000;
     for(let j=0;j<m;j++){const s0=srcs[j%srcs.length],t0=j*.12,T=3.6,e=el-t0;if(e<0)continue;const tx=hq[0]+(hsh(j,5)-.5)*1.6,ty=hq[1]+(hsh(j,6)-.5)*1.6,P=arcP(s0,tx,ty);
