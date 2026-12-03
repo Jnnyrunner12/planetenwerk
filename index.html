@@ -277,6 +277,7 @@ body.tx .silo::before,body.tx .silo::after{top:18%;bottom:18%;width:38%}body.tx 
   <div class="hr">
     <div class="stat"><b id="pct">6%</b> erobert<br><span id="slotN"></span></div>
     <b class="cr" id="crTop"></b>
+    <button class="menu" id="pvBtn" aria-label="Mehrspieler" hidden style="width:auto;padding:0 10px;color:#ff8a8a;font-weight:700">⚔</button>
     <button class="menu" id="lagerBtn" aria-label="Lager öffnen">Lager</button>
     <button class="menu" id="sndBtn" aria-label="Ton und Musik"></button>
     <button class="menu" id="fsBtn" aria-label="Vollbild quer">⛶</button>
@@ -913,18 +914,18 @@ function gEnd(){const g=S.graid;S.graid=null;gF=null;S.nextRaid=Date.now()+(S.ow
 // ===== Raketen: Schwächen eine Gegnerbasis aus der Ferne =====
 const RDMG=4,GOAL0={drohne:25,rakete:10,abfang:20};
 function fireRockets(s,n){if(S.strike||n<1||(S.inv.rakete||0)<n||n>launchCap())return false;S.inv.rakete-=n;const now=Date.now();S.strike={s,n,start:now,end:now+4500+Math.min(40,n)*120,x:Array.from({length:n},()=>s>=9&&Math.random()<.35)};SND.play('launch');save();return true}
-function resolveStrike(){const k=S.strike;if(!k||Date.now()<k.end+600)return;S.strike=null;const before=S.npc[k.s]||0,xs=(k.x||[]).filter(Boolean).length;if(before){S.npc[k.s]=Math.max(1,before-(k.n-xs)*RDMG)}
+function resolveStrike(){const k=S.strike;if(!k||Date.now()<k.end+600)return;S.strike=null;if(k.s===RIVAL){save();return toast('Deine Raketen sind bei '+SECT[RIVAL]+' angekommen. Das Ergebnis kommt gleich.')}const before=S.npc[k.s]||0,xs=(k.x||[]).filter(Boolean).length;if(before){S.npc[k.s]=Math.max(1,before-(k.n-xs)*RDMG)}
   refresh();save();sheet(`<h2>Raketenschlag auf ${SECT[k.s]}</h2><p>${k.n-xs} Raketen eingeschlagen${xs?`, ${xs} hat die gegnerische Raketenabwehr abgefangen`:''}. Stärke der Gegnerbasis: <b>${before} → ${S.npc[k.s]||0}</b>.</p><p class="sm">Jetzt ist ein Drohnenangriff leichter. Aber Vorsicht: Gegnerbasen rüsten mit der Zeit wieder auf.</p>`)}
 // ===== Gegnerische Raketenangriffe und dein Raketenschild =====
 const SR=l=>5+2*(l||1),GOAL1={abfang:20};
 function shieldsFor(t){const p=tcp(t);return Object.keys(S.b).map(Number).filter(i=>S.b[i].k==='abwehr'&&pw(i)&&S.owned.includes(REG[i])&&Math.hypot(tcp(i)[0]-p[0],tcp(i)[1]-p[1])<=SR(S.b[i].l))}
-function startERk(s,n){if(!eOf(s,'erak').length)return false;const cand=Object.keys(S.b).map(Number).filter(i=>S.b[i].k!=='bahn'&&S.b[i].k!=='mauer'&&S.owned.includes(REG[i]));if(!cand.length)return false;
-  const rn=Math.max(3,Math.min(16,Math.round(n*.25))),list=[];
+function startERk(s,n,pid){if(s!==RIVAL&&!eOf(s,'erak').length)return false;const cand=Object.keys(S.b).map(Number).filter(i=>S.b[i].k!=='bahn'&&S.b[i].k!=='mauer'&&S.owned.includes(REG[i]));if(!cand.length)return false;
+  const rn=s===RIVAL?Math.max(1,Math.min(40,n)):Math.max(3,Math.min(16,Math.round(n*.25))),list=[];
   for(let j=0;j<rn;j++){const t=cand[Math.floor(Math.random()*cand.length)],sh=shieldsFor(t);let it={t};
     if(sh.length&&(S.inv.abfang||0)>0){const by=sh[Math.floor(Math.random()*sh.length)];S.inv.abfang--;it.by=by;it.int=Math.random()<Math.min(.95,.8+.03*S.b[by].l)}list.push(it)}
-  const now=Date.now();S.erk={s,list,start:now+2500,end:now+2500+(rn*.45+6)*1000};return true}
+  const now=Date.now();S.erk={s,list,start:now+2500,end:now+2500+(rn*.45+6)*1000,pvp:pid};return true}
 function resolveERk(){const k=S.erk;if(!k||Date.now()<k.end+900)return;S.erk=null;S.nextRaid=Date.now()+(S.owned.length<4?4+Math.random()*2:2+Math.random()*1.5)*60000;
-  const shot=k.list.filter(i=>i.int).length,miss=k.list.filter(i=>i.int===false).length,hits=k.list.filter(i=>!i.int),gone=[];let steal=0;
+  const shot=k.list.filter(i=>i.int).length,miss=k.list.filter(i=>i.int===false).length,hits=k.list.filter(i=>!i.int),gone=[];let steal=0;if(k.pvp)pvSend({t:'rres',hits:hits.length,shot});
   for(const it of hits){if(it.t===BASE||!S.b[it.t]){if(it.t===BASE)steal++;continue}gone.push(bname(it.t));ruin(it.t)}
   const lost={};if(steal)for(const x of['platte','draht','chip','stein']){const v=Math.floor((S.inv[x]||0)*.04*steal);if(v){S.inv[x]-=v;lost[x]=v}}
   SND.sting(hits.length?'lose':'win');refresh();save();
@@ -937,10 +938,70 @@ function placeEnemy(X){const str=S.npc[X],[cx,cy]=CENT[X];S.e=S.e||{};const cell
   for(const i of cells){if(placed.length>=want.length)break;if(S.b[i]||S.m[i]==='fels'||(S.cab&&S.cab[i]))continue;if(placed.some(j=>Math.max(Math.abs(j%N-i%N),Math.abs((j/N|0)-(i/N|0)))<2))continue;S.e[i]={k:want[placed.length],s:X};S.m[i]='boden';placed.push(i)}}
 function loseSec(t,n){const X=REG[t];if(!(X>0)||!S.owned.includes(X))return'';S.owned=S.owned.filter(x=>x!==X);S.npc[X]=Math.max(5,Math.round(n));placeEnemy(X);
   return`<p style="color:#ff8a8a"><b>Das Gebiet ${SECT[X]} ist verloren!</b> Der Gegner hat dort eine Basis errichtet (Stärke ${S.npc[X]}). Deine Gebäude dort sind besetzt. Erobere das Gebiet mit Drohnen zurück, dann gehören sie wieder dir.</p>`}
+// ===== PvP: Jeder spielt auf seinem eigenen Planeten. Über eine direkte Verbindung (PeerJS/WebRTC) greift ihr euch gegenseitig an. =====
+// Der Mitspieler ist intern das "Gebiet" RIVAL: Seine Drohnen und Raketen kommen vom oberen Kartenrand.
+const RIVAL=99,RIVP=[MID+.5,.5];SECT[RIVAL]='deinem Rivalen';
+const PV={peer:null,conn:null,code:'',state:'aus',rival:null,name:(()=>{try{return localStorage.getItem(KEY+'-name')||''}catch(e){return''}})()};
+const pvName=()=>PV.name||'Spieler';
+function pvLoad(cb){if(window.Peer)return cb();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=cb;sc.onerror=()=>{PV.state='aus';toast('Mehrspieler konnte nicht geladen werden. Bist du online?');pvRender()};document.head.appendChild(sc)}
+const pvCodeGen=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<6;i++)c+=A[Math.floor(Math.random()*A.length)];return c};
+function pvHost(){PV.state='lade';pvRender();pvLoad(()=>{PV.code=pvCodeGen();PV.peer=new Peer('planetenwerk-'+PV.code);
+  PV.peer.on('open',()=>{PV.state='wartet';pvRender()});PV.peer.on('connection',c=>{if(PV.conn){c.close();return}pvBind(c)});PV.peer.on('error',e=>{if(e.type==='unavailable-id'){PV.peer.destroy();pvHost();return}toast('Verbindungsfehler: '+e.type);pvStop()})})}
+function pvJoin(code){code=(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==6)return toast('Der Code hat 6 Zeichen.');PV.state='lade';pvRender();
+  pvLoad(()=>{PV.peer=new Peer();PV.peer.on('open',()=>{PV.state='verbindet';pvRender();pvBind(PV.peer.connect('planetenwerk-'+code,{reliable:true}))});
+    PV.peer.on('error',e=>{toast(e.type==='peer-unavailable'?'Kein Spiel mit diesem Code gefunden. Stimmt der Code und ist dein Freund noch im Spiel?':'Verbindungsfehler: '+e.type);pvStop()})})}
+function pvBind(c){PV.conn=c;c.on('open',()=>{PV.state='verbunden';pvSend({t:'hi',name:pvName()});pvStatus();SND.play('claim');toast('Verbunden! Du kannst jetzt angreifen und wirst angegriffen.');pvRender();renderTop()});
+  c.on('data',pvMsg);c.on('close',()=>{toast('Die Verbindung zu '+(PV.rival&&PV.rival.name||'deinem Rivalen')+' ist getrennt.');PV.conn=null;PV.rival=null;PV.state=PV.peer&&!PV.peer.destroyed&&PV.code?'wartet':'aus';pvRender();renderTop()})}
+function pvStop(){try{PV.conn&&PV.conn.close()}catch(e){}try{PV.peer&&PV.peer.destroy()}catch(e){}PV.conn=null;PV.peer=null;PV.code='';PV.state='aus';PV.rival=null;pvRender();renderTop()}
+function pvSend(o){try{if(PV.conn&&PV.conn.open)PV.conn.send(o)}catch(e){}}
+function pvStatus(){if(PV.state!=='verbunden')return;pvSend({t:'st',name:pvName(),dr:S.inv.drohne||0,rk:S.inv.rakete||0,sec:S.owned.length,lv:bl()})}
+setInterval(pvStatus,5000);
+const pvInt=(v,mx)=>Math.max(0,Math.min(mx,Math.floor(+v||0)));
+function pvMsg(d){if(!d||typeof d!=='object')return;
+  if(d.t==='hi'||d.t==='st'){PV.rival=Object.assign(PV.rival||{},{name:String(d.name||'Rivale').slice(0,20),dr:pvInt(d.dr,400),rk:pvInt(d.rk,9999),sec:pvInt(d.sec,25),lv:pvInt(d.lv,5)});SECT[RIVAL]=PV.rival.name;pvRender();renderTop();if(d.t==='hi')pvStatus();return}
+  // Eingehende Angriffe: werden nacheinander abgearbeitet, sobald gerade kein anderer Angriff läuft
+  if(d.t==='atk'){const n=pvInt(d.n,400);if(n<1)return;S.pq=S.pq||[];S.pq.push({k:'d',n,id:String(d.id).slice(0,20)});save();SND.play('siren');toast((PV.rival&&PV.rival.name||'Dein Rivale')+' schickt '+n+' Drohnen!');return}
+  if(d.t==='rk'){const n=pvInt(d.n,40);if(n<1)return;S.pq=S.pq||[];S.pq.push({k:'r',n,id:String(d.id).slice(0,20)});save();SND.play('siren');toast((PV.rival&&PV.rival.name||'Dein Rivale')+' feuert '+n+' Raketen auf dich!');return}
+  // Ergebnis eines eigenen Angriffs
+  if(d.t==='res'){const o=S.pout&&S.pout[d.id];if(!o)return;delete S.pout[d.id];const surv=pvInt(d.surv,o.n),loot={};for(const k of['platte','draht','chip','stein'])if(d.loot&&d.loot[k])loot[k]=pvInt(d.loot[k],100000);const cr=pvInt(d.cr,1e7);
+    give(loot);S.cr=(S.cr||0)+cr;S.inv.drohne=(S.inv.drohne||0)+surv;SND.sting(d.win?'win':'lose');refresh();save();
+    sheet(d.win?`<h2>Sieg gegen ${SECT[RIVAL]}!</h2><p>Deine Drohnen haben seine Abwehr überrannt${d.hit?` und sein Gebäude <b>${String(d.hit).slice(0,30)}</b> zerstört`:''}. ${surv} von ${o.n} sind zurückgekommen.</p><p>Beute:</p><div class="costs">${costL(loot).replace(/ no/g,'')}${cr?`<span class="cr">+${cr} Credits</span>`:''}</div>`
+      :`<h2 style="color:#ff8a8a">Angriff auf ${SECT[RIVAL]} gescheitert</h2><p>Seine Abwehr war zu stark. ${surv?surv+' Drohnen sind zurückgekommen.':'Alle '+o.n+' Drohnen sind verloren.'}</p>`);return}
+  if(d.t==='rres'){toast(`Raketenschlag auf ${SECT[RIVAL]}: ${pvInt(d.hits,40)} Treffer, ${pvInt(d.shot,40)} abgefangen.`);return}}
+function pvAttack(n){if(PV.state!=='verbunden')return toast('Nicht verbunden.');n=pvInt(n,S.inv.drohne||0);if(n<1)return;const id=Math.random().toString(36).slice(2,10);
+  S.inv.drohne-=n;S.pout=S.pout||{};S.pout[id]={n,t:Date.now()};const now=Date.now();S.pvo={n,start:now,end:now+9000};pvSend({t:'atk',n,id});SND.play('hatch');save();refresh();closeSheet();toast(n+' Drohnen fliegen los zu '+SECT[RIVAL]+'!')}
+function pvRockets(n){if(PV.state!=='verbunden')return toast('Nicht verbunden.');if(S.strike)return toast('Gerade läuft schon ein Raketenschlag.');n=Math.min(pvInt(n,S.inv.rakete||0),launchCap());if(n<1)return toast('Du brauchst Raketen und einen Raketenwerfer mit Strom.');
+  S.inv.rakete-=n;const now=Date.now();S.strike={s:RIVAL,n,start:now,end:now+4500+Math.min(40,n)*120,x:[]};pvSend({t:'rk',n,id:Math.random().toString(36).slice(2,10)});SND.play('launch');save();closeSheet()}
+// Abwehr eines eingehenden Rivalen-Angriffs: Ergebnis zurückschicken
+function pvReport(r,o,lost,cr,hit){if(!r.pvp)return;const surv=o.win?0:Math.max(0,r.n-Math.round(r.n*Math.min(.85,o.d.sum/Math.max(1,r.n))));pvSend({t:'res',id:r.pvp,win:!o.win,surv,loot:lost||{},cr:cr||0,hit:hit||''})}
+// Ausgehende Angriffe, deren Ergebnis nach 4 Minuten noch fehlt (Verbindung weg): Drohnen kommen zurück
+setInterval(()=>{if(!S||!S.pout)return;for(const id in S.pout){const o=S.pout[id];if(Date.now()-o.t>4*60000){delete S.pout[id];S.inv.drohne=(S.inv.drohne||0)+o.n;toast('Keine Antwort von deinem Rivalen: '+o.n+' Drohnen sind zurückgekehrt.');save()}}},10000);
+function pvSheetHTML(){const R=PV.rival;let h=`<h2>Mehrspieler (PvP)</h2>`;
+  if(PV.state==='aus')return h+`<p class="sm">Jeder spielt auf seinem eigenen Planeten. Verbindet euch mit einem Code, dann könnt ihr euch gegenseitig mit Drohnen und Raketen angreifen. Beide brauchen Internet.</p>
+    <p><b>Dein Name:</b></p><input id="pvname" maxlength="20" value="${PV.name.replace(/"/g,'')}" placeholder="z. B. Jonny" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#1f110d;color:var(--ink);font:inherit">
+    <div class="btns"><button class="btn" data-a="pvhost">Spiel hosten</button></div>
+    <p style="margin-top:14px"><b>Oder einem Spiel beitreten:</b></p><input id="pvcode" maxlength="7" placeholder="Code, z. B. K7M2QX" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#1f110d;color:var(--ink);font:inherit;text-transform:uppercase;letter-spacing:.2em">
+    <div class="btns"><button class="btn sec" data-a="pvjoin">Beitreten</button></div>`;
+  if(PV.state==='lade'||PV.state==='verbindet')return h+`<p>Verbinde … einen Moment.</p><div class="btns"><button class="btn sec" data-a="pvstop">Abbrechen</button></div>`;
+  if(PV.state==='wartet')return h+`<p>Gib deinem Freund diesen Code:</p><p style="font-size:40px;font-weight:700;letter-spacing:.25em;color:var(--acc);margin:6px 0">${PV.code}</p><p class="sm">Er öffnet Planetenwerk, Menü ☰ → Mehrspieler → Code eingeben → „Beitreten“. Lass das Spiel bei dir solange offen.</p><div class="btns"><button class="btn sec" data-a="pvcopy">Code kopieren</button><button class="btn dan" data-a="pvstop">Abbrechen</button></div>`;
+  const dr=S.inv.drohne||0,rk=Math.min(S.inv.rakete||0,launchCap());
+  h+=`<p><span class="tag" style="background:#3fd6c433;color:#3fd6c4">Verbunden</span> mit <b>${R?R.name:'…'}</b></p>`;
+  if(R)h+=`<p class="sm">Sein Stand: ${R.dr} Drohnen, ${R.rk} Raketen, ${R.sec} Gebiete, Basis-Stufe ${R.lv}. Seine Abwehr (Türme, Schilde, Werfer) siehst du nicht.</p>`;
+  h+=`<p style="margin-top:12px"><b>Mit Drohnen angreifen</b> (du hast ${dr})</p>${dr?`<div class="btns">${[...new Set([10,25,50,100,dr].filter(n=>n<=dr))].map(n=>`<button class="btn ${n===dr?'':'sec'}" data-a="pvatk" data-n="${n}">${n===dr&&n>10?'Alle '+n:n}</button>`).join('')}</div>`:'<p class="sm">Du hast keine Drohnen im Lager.</p>'}
+    <p class="sm">Gewinnst du, klaust du ihm Rohstoffe und Credits, und deine überlebenden Drohnen kommen zurück.</p>
+    <p style="margin-top:12px"><b>Raketenschlag</b> (du kannst ${rk} abfeuern)</p>${rk?`<div class="btns">${[...new Set([1,5,10,rk].filter(n=>n<=rk))].map(n=>`<button class="btn sec" data-a="pvrk" data-n="${n}">${n===rk&&n>1?'Alle '+n:n}</button>`).join('')}</div>`:'<p class="sm">Du brauchst Raketen und einen Raketenwerfer mit Strom.</p>'}
+    <p class="sm">Jede Rakete, die nicht abgefangen wird, zerstört ein Gebäude bei ihm.</p><div class="btns"><button class="btn dan" data-a="pvstop">Verbindung trennen</button></div>`;
+  return h}
+function pvRender(){if(!sheetEl.hidden&&sheetEl.dataset.pv==='1'){const y=sheetEl.scrollTop;sheet(pvSheetHTML());sheetEl.dataset.pv='1';sheetEl.scrollTop=y}}
+function openPvp(){sheet(pvSheetHTML());sheetEl.dataset.pv='1'}
 function raidTick(){
   const now=Date.now();
   if(now-(S.regT||0)>60000){S.regT=now;for(const k in S.npc){const cap=+k<9?90:+k<17?200:300;if(S.npc[k]<cap)S.npc[k]+=2}}
   if(!S.raid){
+    if(S.pq&&S.pq.length&&!S.graid&&!S.erk){const q=S.pq.shift(),cand=Object.keys(S.b).map(Number).filter(i=>S.b[i].k!=='bahn'&&S.b[i].k!=='basis'&&S.owned.includes(REG[i])),t=cand.length?cand[Math.floor(Math.random()*cand.length)]:BASE;
+      if(q.k==='d'){S.raid={s:RIVAL,n:q.n,t,start:now,end:now+40000,pvp:q.id};SND.play('siren');save();render();
+        sheet(`<h2 style="color:#ff8a8a">${SECT[RIVAL]} greift an!</h2><p><b>${q.n} Drohnen</b> deines Rivalen fliegen vom oberen Kartenrand auf <b>${bname(t)}</b> zu.</p><p>Deine Abwehr: Drohnen, Türme, Raketenschilde und Raketenwerfer schießen automatisch. Verlierst du, klaut er dir Rohstoffe und Credits.</p>`)}
+      else{startERk(RIVAL,q.n,q.id);SND.play('siren');save();render()}return}
     if(S.owned.length<2){S.nextRaid=Math.max(S.nextRaid||0,now+60000);S.peace=0;return}
     if(!S.peace){S.peace=1;S.nextRaid=Math.max(S.nextRaid||0,now+10*60000);toast('Du hast dein zweites Gebiet! Die Gegner merken das: In etwa 10 Minuten kommt der erste Angriff. Bau jetzt deine Abwehr auf.');return}
     if(S.graid||S.erk||now<(S.nextRaid||0))return;
@@ -962,10 +1023,10 @@ function raidTick(){
   const r=S.raid,o=raidRes(r),d=o.d;S.raid=null;S.inv.abfang=Math.max(0,(S.inv.abfang||0)-d.sh);S.inv.rakete=Math.max(0,(S.inv.rakete||0)-d.rk);{const tg=tcp(r.t??BASE),M=Math.min(CAPD,r.n),dr=Math.min(CAPD,d.dr),ek=eOf(r.s,'ekas')[0];
     if(o.win){const n=dr-Math.round(dr*o.lost/Math.max(1,d.dr));if(n>0)fxRet.push({pts:fxLastMine.slice(),from:tg,to:mySiloP(),n,start:now,dur:3000,me:1})}
     else{const n=M-Math.round(M*Math.min(.85,d.sum/Math.max(1,r.n)));if(n>0)fxRet.push({pts:fxLastFoe.slice(),from:tg,to:ek!=null?tcp(ek):hqOf(r.s),n,start:now,dur:12000,me:0})}}S.nextRaid=now+(S.owned.length<4?4+Math.random()*2:2+Math.random()*1.5)*60000;let h;
-  SND.sting(o.win?'win':'lose');if(o.win){const lost=o.lost;S.inv.drohne=d.dr-lost;S.npc[r.s]=Math.max(1,(S.npc[r.s]||1)-Math.round(r.n*0.3));
+  SND.sting(o.win?'win':'lose');if(o.win){const lost=o.lost;if(r.pvp)pvReport(r,o,{},0,'');S.inv.drohne=d.dr-lost;if(r.s!==RIVAL)S.npc[r.s]=Math.max(1,(S.npc[r.s]||1)-Math.round(r.n*0.3));
     h=`<h2>Angriff abgewehrt!</h2><p>${r.n} Drohnen aus ${SECT[r.s]} wurden zurückgeschlagen.${lost?' Du hast '+lost+' Drohnen verloren.':' Deine Drohnen sind alle heil geblieben.'} Die Gegnerbasis ist jetzt schwächer (Stärke ${S.npc[r.s]}).</p>`}
   else{const lost={},hit=r.t!=null&&r.t!==BASE&&S.b[r.t]?bname(r.t):'';if(hit){ruin(r.t)}S.inv.drohne=0;for(const k of ['platte','draht','chip','stein']){const v=Math.floor((S.inv[k]||0)*(hit?0.1:0.25));if(v){S.inv[k]-=v;lost[k]=v}}const cr=Math.floor((S.cr||0)*(hit?0.1:0.25));S.cr-=cr;
-    h=`<h2 style="color:#ff8a8a">Angriff verloren</h2><p>${r.n} Drohnen aus ${SECT[r.s]} waren zu viele für deine Abwehr (${d.sum}).${hit?' Sie haben dein Gebäude <b>'+hit+'</b> zerstört und':' Sie haben'} Vorräte geklaut:</p><div class="costs">${Object.entries(lost).map(([k,v])=>`<span class="c"><i class="dot k-${k}"></i>−${v} ${IT[k][0]}</span>`).join('')}${cr?`<span class="cr">−${cr} Credits</span>`:''}</div><p>Tipp: Baue Abwehrtürme, Raketenschilde und Raketenwerfer an deiner Grenze.</p>`;h+=loseSec(r.t??BASE,r.n*.6)}
+    h=`<h2 style="color:#ff8a8a">Angriff verloren</h2><p>${r.n} Drohnen aus ${SECT[r.s]} waren zu viele für deine Abwehr (${d.sum}).${hit?' Sie haben dein Gebäude <b>'+hit+'</b> zerstört und':' Sie haben'} Vorräte geklaut:</p><div class="costs">${Object.entries(lost).map(([k,v])=>`<span class="c"><i class="dot k-${k}"></i>−${v} ${IT[k][0]}</span>`).join('')}${cr?`<span class="cr">−${cr} Credits</span>`:''}</div><p>Tipp: Baue Abwehrtürme, Raketenschilde und Raketenwerfer an deiner Grenze.</p>`;if(r.pvp)pvReport(r,o,lost,cr,hit);else h+=loseSec(r.t??BASE,r.n*.6)}
   if(d.sh||d.rk)h+=`<p class="sm">Deine Abwehr hat automatisch ${d.sh?d.sh+' Abfangraketen':''}${d.sh&&d.rk?' und ':''}${d.rk?d.rk+' Raketen':''} in den Schwarm gefeuert und damit ${d.K||0} Drohnen abgeschossen.</p>`;
   refresh();save();sheet(h);
 }
@@ -1232,7 +1293,7 @@ function renderTools(){
   if(knownTools.size)list.forEach(([k,n])=>{if(!knownTools.has(k))toast('Neu freigeschaltet: '+n)});
   list.forEach(([k])=>knownTools.add(k));
 }
-function renderTop(){
+function renderTop(){{const pb=$('pvBtn');if(pb){const on=PV.state==='verbunden';if(pb.hidden===on)pb.hidden=!on;if(on)setH(pb,'⚔ '+(PV.rival?PV.rival.name:''))}}
   {const e=$('raid');if(S.erk){const k=S.erk;e.hidden=false;e.textContent=`Raketenangriff aus ${SECT[k.s]}! ${k.list.length} Raketen im Anflug · ${k.list.filter(i=>i.int!=null).length} werden vom Raketenschild bekämpft`}else if(S.graid){const g=S.graid;e.hidden=false;e.textContent=g.warn>0?`Bodentruppen aus ${SECT[g.s]}! ${g.n0} Panzer starten in ${Math.ceil(g.warn)} Sek. · Ziel: ${bname(g.t)} · Weg: rote Linie`:`Bodenangriff aus ${SECT[g.s]}! ${g.n0-g.killed-g.arr} Panzer unterwegs · ${g.arr} von ${GARR} am Ziel`}else if(S.raid){const t=Math.max(0,Math.ceil((S.raid.end-Date.now())/1000));e.hidden=false;e.textContent=Date.now()>=S.raid.end?`Kampf bei ${S.raid.t!=null&&S.raid.t!==BASE&&S.b[S.raid.t]?bname(S.raid.t):'deiner Basis'}! ${S.raid.n} Gegner-Drohnen gegen deine Abwehr (${defense(S.raid.t,S.raid.n).sum})`:`Angriff aus ${SECT[S.raid.s]}! ${S.raid.n} Drohnen fliegen auf ${S.raid.t!=null&&S.raid.t!==BASE&&S.b[S.raid.t]?bname(S.raid.t):'deine Basis'} zu · Abwehr dort ${defense(S.raid.t,S.raid.n).sum}`}else e.hidden=true}
   setH($('crTop'),fmt(S.cr||0)+' Credits');
   if(S.atk){const e=$('lab'+S.atk.s);if(e){e.classList.add('atk');const t=Math.max(0,Math.ceil((S.atk.end-Date.now())/1000));e.querySelector('.lt').textContent=t>0?`Angriff: ${S.atk.n} Drohnen im Anflug`:`Kampf läuft! ${S.atk.n} Drohnen`}}
@@ -1255,7 +1316,7 @@ function refresh(){net();step(0);if(checkQuest())net();render();renderTools();re
 const toastF=m=>toast(m);
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 let infoI=-1;
-function sheet(h){hideRot();infoI=-1;sheetEl.innerHTML=`<div class="in"><button class="x" data-a="close" aria-label="Schließen">✕</button>${h}</div>`;sheetEl.hidden=false}
+function sheet(h){hideRot();infoI=-1;sheetEl.dataset.pv='0';sheetEl.innerHTML=`<div class="in"><button class="x" data-a="close" aria-label="Schließen">✕</button>${h}</div>`;sheetEl.hidden=false}
 function closeSheet(){sheetEl.hidden=true;infoI=-1}
 
 const STXT={dmax:['Kein Platz mehr in deinen Drohnen-Silos. Baue mehr Silos oder verbessere sie.','#ffcc4d'],paused:['Pausiert: Zielmenge erreicht oder von dir angehalten.','#b8a890'],ok:['Arbeitet','#3fd6c4'],dmax:['Drohnen-Limit erreicht (400/400). Es baut erst weiter, wenn Drohnen verbraucht sind.','#ffcc4d'],ovl:['Strom reicht nicht! Diese Maschine ist abgeschaltet. Baue ein Solarfeld oder verbessere die Basis.','#ff5a4a'],nocon:['Nicht verbunden! Der Ausgang zeigt auf nichts, das die Ware annimmt. Leg ein Förderband an, dreh den Ausgang zu einer anderen Maschine, zu einem Sammler (mit Strom) oder zur Basis.','#ff5a4a'],wait:['Wartet auf Rohstoffe.','#ffcc4d'],low:['Zu wenig Strom, arbeitet langsamer.','#ff8a3d'],nopow:['Kein Strom! Verlege ein Kabel bis zur Basis.','#4aa8ff'],full:['Stau! Der Ausgang ist voll. Führt das Band zur Basis?','#d36bff']};
@@ -1355,8 +1416,8 @@ function openRuin(i){const q=S.ru[i],d=B[q.k];if(!d)return;const c=repC(q);
     <div class="btns"><button class="btn" data-a="repair" data-i="${i}" ${has(c)?'':'disabled'}>🔧 Reparieren</button><button class="btn sec" data-a="clearruin" data-i="${i}">Trümmer räumen</button></div>
     <p class="sm">Trümmer räumen kostet nichts, dann ist das Feld wieder frei. Das Gebäude ist dann aber weg.</p>`)}
 function openMenu(){
-  save();let h=(!/claude\.ai$/.test(location.hostname)&&!isApp())?`<h2>Als App installieren</h2><p class="sm">Legt Planetenwerk mit eigenem Icon in deine App-Liste. Startet im Vollbild und läuft offline.</p><div class="btns"><button class="btn" data-a="inst">📲 App installieren</button></div><div id="ibox"></div>`:'';
-  h+=`<h2${h?' style="margin-top:16px"':''}>Spielstand sichern</h2><p class="sm">Kopiert deinen aktuellen Spielstand als Code. Den kannst du in einer anderen Version des Spiels (z. B. der App) wieder einfügen.</p><div class="btns"><button class="btn sec" data-a="exp">Code kopieren</button><button class="btn sec" data-a="imp">Code einfügen</button></div><div id="xbox"></div>`;
+  save();let h0=`<div class="btns" style="margin-top:0"><button class="btn" data-a="pvp">⚔ Mehrspieler (PvP)${PV.state==='verbunden'?' · verbunden':''}</button></div>`;let h=(!/claude\.ai$/.test(location.hostname)&&!isApp())?`<h2>Als App installieren</h2><p class="sm">Legt Planetenwerk mit eigenem Icon in deine App-Liste. Startet im Vollbild und läuft offline.</p><div class="btns"><button class="btn" data-a="inst">📲 App installieren</button></div><div id="ibox"></div>`:'';
+  h=h0+h;h+=`<h2 style="margin-top:16px">Spielstand sichern</h2><p class="sm">Kopiert deinen aktuellen Spielstand als Code. Den kannst du in einer anderen Version des Spiels (z. B. der App) wieder einfügen.</p><div class="btns"><button class="btn sec" data-a="exp">Code kopieren</button><button class="btn sec" data-a="imp">Code einfügen</button></div><div id="xbox"></div>`;
   h+=`<h2 style="margin-top:16px">Testkampf</h2><p class="sm">Fertige Szene in Spielstand 3 (wird überschrieben): 300 gegnerische Drohnen greifen an, 14 Raketenwerfer und 2 Raketenschilde wehren ab. Die Karte springt direkt zum Kampf.</p><div class="btns"><button class="btn" data-a="demo">▶ Testkampf starten</button></div>`;h+='<h2 style="margin-top:16px">Spielstände</h2><p class="sm">Du hast 3 Speicherplätze. Jeder speichert automatisch.</p>';
   for(let n=1;n<=NSLOT;n++){const d=n===cur?S:readSlot(n);
     h+=`<div class="slot${n===cur?' cur':''}"><b>Spielstand ${n}</b>${n===cur?' <span class="tag" style="background:#3fd6c433;color:#3fd6c4">Spielst du gerade</span>':''}<br><span class="sm">${d?`${Math.round(d.owned.length/NREG*100)}% erobert · Aufgabe ${Math.min(d.q+1,Q.length)} von ${Q.length} · ${ago(d.t)}`:'Leer'}</span><div class="btns">`;
@@ -1455,6 +1516,12 @@ toolsEl.addEventListener('click',e=>{const b=e.target.closest('.tb');if(!b)retur
 document.addEventListener('click',e=>{if(e.target.closest('button:not(.tile)'))SND.play('click')},true);
 sheetEl.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;const act=a.dataset.a;
   if(act==='close')return closeSheet();
+  if(act==='pvp')return openPvp();
+  if(act==='pvhost'||act==='pvjoin'){const nm=($('pvname')&&$('pvname').value||'').trim().slice(0,20);if(nm){PV.name=nm;try{localStorage.setItem(KEY+'-name',nm)}catch(e){}}if(act==='pvhost')pvHost();else pvJoin($('pvcode')&&$('pvcode').value);openPvp();return}
+  if(act==='pvstop'){pvStop();openPvp();return}
+  if(act==='pvcopy'){try{navigator.clipboard.writeText(PV.code).then(()=>toast('Code kopiert!'),()=>{})}catch(e){}return}
+  if(act==='pvatk'){pvAttack(+a.dataset.n);return}
+  if(act==='pvrk'){pvRockets(+a.dataset.n);return}
   if(a.dataset.i!=null&&!S.b[+a.dataset.i]&&act!=='repair'&&act!=='clearruin'){closeSheet();return toast('Das Gebäude gibt es nicht mehr.')}
   if(act==='sell'){const k=a.dataset.k,n=Math.min(+a.dataset.n,Math.floor(S.inv[k]||0));if(n>0&&PRICE[k]){SND.play('coin');S.inv[k]-=n;S.cr=(S.cr||0)+n*PRICE[k];toast(`${n} ${IT[k][0]} verkauft: +${n*PRICE[k]} Credits`);const y=sheetEl.scrollTop;renderTop();renderTools();save();openLager();sheetEl.scrollTop=y}return}
   if(act==='bup'){const L=bl(),c=BASEL.cost[L+1];if(L<5&&has(c)){pay(c);SND.play('upgrade');S.b[BASE].l=L+1;refresh();save();toast('Basis ist jetzt Stufe '+(L+1)+'!');openInfo(BASE)}return}
@@ -1485,7 +1552,7 @@ sheetEl.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)
   if(act==='ask'){a.parentElement.innerHTML=`<span style="width:100%">${w==='neu'?'Wirklich neu anfangen? ':''}Alles in Spielstand ${n} geht verloren.</span><button class="btn dan" data-a="do" data-n="${n}" data-w="${w}">${w==='neu'?'Ja, neu starten':'Ja, löschen'}</button><button class="btn sec" data-a="menu">Abbrechen</button>`;return}
   if(act==='do'){delSlot(n);if(w==='neu'){S=fresh();tool='info';knownTools=new Set();closeSheet();refresh();save();toast('Neues Spiel in Spielstand '+n+' gestartet.')}else{openMenu();toast('Spielstand '+n+' gelöscht.')}}
 });
-$('menuBtn').onclick=openMenu;
+$('menuBtn').onclick=openMenu;$('pvBtn').onclick=openPvp;
 function openLager(){
   let h=`<h2>Lager</h2><p>Das Lager ist in deiner Basis. Alles, was über die Bänder dort ankommt, wird hier gesammelt. Platz je Sorte: <b>${capNow}</b> (mehr mit höherer Basis-Stufe oder einer Lagerhalle).</p><p>Du hast <span class="cr">${fmt(S.cr||0)} Credits</span>. Credits bekommst du, wenn du Waren verkaufst. Das Drohnen-Silo braucht sie für Drohnen.</p><p><b>Reserve für Maschinen:</b> So viel bleibt von jeder Sorte immer liegen. Maschinen direkt an der Basis nehmen nur, was darüber liegt. So hast du immer genug zum Bauen.</p><div class="btns">${[0,25,50,100,200].map(n=>`<button class="btn ${n===RSV()?'':'sec'}" data-a="rsv" data-n="${n}">${n}</button>`).join('')}</div>`;
   for(const k of Object.keys(IT).filter(k=>S.seen[k])){const n=Math.floor(S.inv[k]||0),pr=PRICE[k];
@@ -1519,7 +1586,7 @@ let zmT;function setTs(v,keep){mapEl.classList.add('zm');clearTimeout(zmT);zmT=s
 // Kampf-Anzeige: Drohnen fliegen, Türme schießen. Alles wird aus der Uhrzeit berechnet.
 const hsh=(k,s)=>{const x=Math.sin(k*12.9898+s*78.233)*43758.5453;return x-Math.floor(x)};
 const tcp=i=>[i%N+.5,(i/N|0)+.5];
-const hqOf=s=>{for(const k in S.e||{})if(S.e[k].s===s&&S.e[k].k==='ehq')return tcp(+k);return CENT[s]};
+const hqOf=s=>{if(s===RIVAL)return RIVP;for(const k in S.e||{})if(S.e[k].s===s&&S.e[k].k==='ehq')return tcp(+k);return CENT[s]};
 const eOf=(s,k)=>Object.keys(S.e||{}).filter(x=>S.e[x].s===s&&S.e[x].k===k).map(Number);
 const ease=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
 let fxPrevT=0,fxDt=.05;let fxLast='',fxRet=[],fxDrawn=false,fxC=null,fxShots=[],fxFired=new Map(),fxScorch=[];
@@ -1575,6 +1642,7 @@ const DSHD=(()=>{const c=document.createElement('canvas');c.width=c.height=64;co
 // Kampf-Effekte auf einer Leinwand über der Karte (schnell genug für viele Drohnen).
 function fxBox(){const P=[];
   if(S.graid){P.push(tcp(S.graid.t),tcp(S.graid.sp));for(const u of S.graid.units)if(u.p>=0)P.push(gPos(u))}
+  if(S.pvo&&Date.now()<S.pvo.end){P.push(...mySilosP(),RIVP)}
   if(S.erk){P.push(hqOf(S.erk.s));for(const it of S.erk.list){P.push(tcp(it.t));if(it.by!=null)P.push(tcp(it.by))}}
   if(S.strike){P.push(hqOf(S.strike.s),tcp(BASE));Object.keys(S.b).filter(x=>S.b[x].k==='raketen').forEach(x=>P.push(tcp(+x)))}
   if(S.atk){P.push(...mySilosP(),hqOf(S.atk.s));eOf(S.atk.s,'ekas').forEach(i=>P.push(tcp(i)))}
@@ -1584,7 +1652,7 @@ function fxBox(){const P=[];
   const m=7;return[Math.max(0,Math.floor(x0-m)),Math.max(0,Math.floor(y0-m)),Math.min(N,Math.ceil(x1+m)),Math.min(N,Math.ceil(y1+m))]}
 // Kampf-Effekte auf einer Leinwand, die IN der Karte liegt. So scrollt sie mit der Karte mit und wackelt nicht.
 function fxCtx(){
-  const busy=S.atk||S.raid||S.graid||S.strike||S.erk||fxRet.length||fxGD.length;
+  const busy=S.atk||S.raid||S.graid||S.strike||S.erk||(S.pvo&&Date.now()<S.pvo.end)||fxRet.length||fxGD.length;
   if(!fxC){fxC=document.createElement('canvas');fxC.className='fxc'}
   if(!busy){fxShots.length=0;fxScorch.length=0;if(fxDrawn){const c=fxC.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,fxC.width,fxC.height);fxDrawn=false}fxC.style.display='none';return null}
   if(fxC.parentNode!==mapEl)mapEl.appendChild(fxC);fxC.style.display='';
@@ -1748,7 +1816,7 @@ function drawFx(){
     const o=raidRes(r),dr=Math.min(CAPD,o.d.dr),f=now<r.end?-1:Math.min(1,(now-r.end)/FIGHT),lv=Math.round(dr*o.lost/Math.max(1,o.d.dr)),eDie=o.win?M:Math.round(M*Math.min(.85,o.d.sum/Math.max(1,r.n)));
     const PL=raidPlan(r),tcr=PL.tcr,mL=(now-tcr)/1000,mine=[],foes=[],KT=PL.killT,dead=(k,x,y)=>{const kt=KT[k];if(kt==null||now<kt)return false;if(now-kt<900)boom(x,y,(now-kt)/1000,0,0);return true};
     // Fließender Kampf: Gegner greifen an, sobald sie ankommen; deine Drohnen kämpfen ab dem Grenzübertritt; Verluste verteilen sich über die Zeit
-    const el=(now-st)/1000,dur=(r.end-st)/1000,T=Math.max(1,dur-(.5+M*gapOf(M)+1.8)),fEnd=(r.end+FIGHT-st)/1000,tc=(tcr-st)/1000,angE=Math.atan2(tg[1]-src[1],tg[0]-src[0]);h+=silo(src,gateL(el,M),1);
+    const el=(now-st)/1000,dur=(r.end-st)/1000,T=Math.max(1,dur-(.5+M*gapOf(M)+1.8)),fEnd=(r.end+FIGHT-st)/1000,tc=(tcr-st)/1000,angE=Math.atan2(tg[1]-src[1],tg[0]-src[0]);if(r.s!==RIVAL)h+=silo(src,gateL(el,M),1);
     for(let k=0;k<M;k++){const ak=.5+k*gapOf(M)+.6+T;let x,y,an,sc=1;
       if(el<ak){const z=sortie(src,tg,k,k,M,el,dur,21);if(!z)continue;x=z[0];y=z[1];an=z[2];sc=z[3]}
       else{const o2=orbit(tg,k,2.6*F2,1.1,3),ar=arrPt(tg,k,21),bq=sm((el-ak)/.9);x=ar[0]+(o2[0]-ar[0])*bq;y=ar[1]+(o2[1]-ar[1])*bq;an=bq>.5?o2[2]:angE}
@@ -1828,6 +1896,8 @@ function drawFx(){
       rkDraw(P,e/T,j,1)})}
   for(const k in S.b){const b=S.b[k];if(b.hp!=null&&S.owned.includes(REG[+k])){const p=tcp(+k);hp(p[0],p[1],b.hp/bMax(b),1)}}
   for(const k in S.e||{}){const e=S.e[k];if(e.hp!=null){const p=tcp(+k);hp(p[0],p[1],e.hp/eMax(e),0)}}
+  if(S.pvo&&now<S.pvo.end){const el=(now-S.pvo.start)/1000,sps=mySilo(),ns=sps.length,M=Math.min(CAPD,S.pvo.n),nPer=Math.ceil(M/ns);h+=hatches(sps,gateL(el,nPer));fN=M;
+    for(let k=0;k<M;k++){const z=sortie(pick(sps,k),[RIVP[0],-4],k,Math.floor(k/ns),nPer,el,9,11);if(z)drone(z[0],z[1],z[2],1,z[3])}}
   drawShots();setBattle(bat);fxDrawn=X._any;
 }
 function centerOn(i){const el=mapEl.querySelector(`[data-i="${i}"]`);if(!el)return;const a=el.getBoundingClientRect(),w=wrapEl.getBoundingClientRect();wrapEl.scrollLeft+=a.left+a.width/2-(w.left+wrapEl.clientWidth/2);wrapEl.scrollTop+=a.top+a.height/2-(w.top+wrapEl.clientHeight/2)}
