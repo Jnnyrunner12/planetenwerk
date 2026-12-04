@@ -1366,18 +1366,23 @@ function openInfo(i){openInfo0(i);infoI=+i;if(upMode&&!sheetEl.hidden)upBar(+i)}
 let upMode=false,upLast=-1,upSeen=new Set(),upLvl=0;
 const UPX=new Set(['bahn','basis','mauer']);
 function upAble(i){const b=S.b[i];if(!b||UPX.has(b.k)||!S.owned.includes(REG[i]))return false;const d=B[b.k];return !!(d&&(d.t||d.gen||d.cap||d.def||d.hangar||d.launch||d.shield||d.disp))&&(b.l||1)<5}
-function upState(){const all=Object.keys(S.b).map(Number).filter(upAble);if(!all.length)return{all,L:5,cand:[]};const L=Math.min(...all.map(i=>S.b[i].l||1));return{all,L,cand:all.filter(i=>(S.b[i].l||1)===L)}}
-function upCount(){const u=upState();return u.L<maxLv()?u.cand.length:0}
+const upOk=i=>{const b=S.b[i];return (b.l||1)<maxLv()&&has(upC(B[b.k],b.l||1))};
+const baseOk=()=>bl()<5&&has(BASEL.cost[bl()+1]);
+// Nur Verbesserungen, die du gerade bezahlen kannst. Davon zuerst die niedrigste Stufe.
+function upState(){const all=Object.keys(S.b).map(Number).filter(upAble),low=all.length?Math.min(...all.map(i=>S.b[i].l||1)):5,ok=all.filter(upOk);
+  const base=low>=maxLv()&&baseOk();if(!ok.length)return{all,ok,L:low,cand:[],base};const L=Math.min(...ok.map(i=>S.b[i].l||1));return{all,ok,L,cand:ok.filter(i=>(S.b[i].l||1)===L),base}}
+function upCount(){const u=upState();return u.cand.length+(u.base?1:0)}
 function nextUp(){const u=upState();
-  if(!u.all.length){upMode=false;return toast('Du hast noch keine Gebäude, die man verbessern kann.')}
-  if(u.L>=maxLv()){if(bl()<5){upMode=true;upLast=BASE;centerOn(BASE);openInfo(BASE);return toast(`Alle Gebäude sind auf Stufe ${u.L}. Verbessere jetzt deine Basis, dann geht es mit Stufe ${u.L+1} weiter.`)}upMode=false;return toast('Alles ist auf der höchsten Stufe!')}
+  if(u.base){upMode=true;upLast=BASE;centerOn(BASE);openInfo(BASE);return toast(`Alle Gebäude sind auf Stufe ${u.L}. Verbessere jetzt deine Basis, dann geht es mit Stufe ${u.L+1} weiter.`)}
+  if(!u.cand.length){upMode=false;if(!u.all.length)return toast('Du hast noch keine Gebäude, die man verbessern kann.');if(u.L>=5)return toast('Alles ist auf der höchsten Stufe!');
+    return toast(u.L>=maxLv()?'Für die nächste Basis-Stufe fehlen dir noch Rohstoffe.':'Gerade kannst du nichts verbessern. Dir fehlen noch Rohstoffe.')}
   if(u.L!==upLvl){upLvl=u.L;upSeen=new Set()}
   let c=u.cand.filter(i=>!upSeen.has(i));if(!c.length){upSeen=new Set();c=u.cand.filter(i=>i!==upLast);if(!c.length)c=u.cand}
   const from=upLast>=0&&upLast!==BASE?tcp(upLast):tcp(BASE);c.sort((a,b)=>{const pa=tcp(a),pb=tcp(b);return Math.hypot(pa[0]-from[0],pa[1]-from[1])-Math.hypot(pb[0]-from[0],pb[1]-from[1])});
   const i=c[0];upSeen.add(i);upLast=i;upMode=true;centerOn(i);openInfo(i)}
-function upBar(i){const u=upState(),b=S.b[i],h2=sheetEl.querySelector('.in h2');if(!h2||!b)return;const can=i===BASE?false:upAble(i)&&(b.l||1)<maxLv();
-  const left=u.L<maxLv()?u.cand.filter(j=>j!==i||!can||(b.l||1)!==u.L).length:0;
-  h2.insertAdjacentHTML('beforebegin',`<div class="btns upbar">${i===BASE&&bl()<5?`<button class="btn" data-a="bup">⬆ Basis auf Stufe ${bl()+1}</button>`:''}${can?`<button class="btn" data-a="up" data-i="${i}">⬆ Auf Stufe ${(b.l||1)+1} verbessern</button>`:''}<button class="btn sec" data-a="nextup">Nächstes ➜${left?` <small>(${left} auf Stufe ${u.L})</small>`:''}</button></div>`)}
+function upBar(i){const u=upState(),b=S.b[i],h2=sheetEl.querySelector('.in h2');if(!h2||!b)return;const can=i===BASE?false:upAble(i)&&upOk(i);
+  const left=u.cand.filter(j=>j!==i).length+(u.base&&i!==BASE?1:0);
+  h2.insertAdjacentHTML('beforebegin',`<div class="btns upbar">${i===BASE&&baseOk()?`<button class="btn" data-a="bup">⬆ Basis auf Stufe ${bl()+1}</button>`:''}${can?`<button class="btn" data-a="up" data-i="${i}">⬆ Auf Stufe ${(b.l||1)+1} verbessern</button>`:''}${left?`<button class="btn sec" data-a="nextup">Nächstes ➜ <small>(noch ${left} machbar)</small></button>`:can?'':'<span class="sm">Gerade ist keine weitere Verbesserung bezahlbar.</span>'}</div>`)}
 function openInfo0(i){
   const b=S.b[i];
   if(b.k==='basis'){const L=bl(),nx=L<5?L+1:0,row=(n,a,b2)=>`<span>${n}</span><b>${a}</b><i>${nx?'→ '+b2:''}</i>`;
@@ -1594,7 +1599,7 @@ sheetEl.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)
   if(act==='rsv'){S.reserve=+a.dataset.n;save();const y=sheetEl.scrollTop;openLager();sheetEl.scrollTop=y;return}
   if(act==='bl1'){const i=+a.dataset.i,b=S.b[i],L=b.l||1,c=BCOST[L];if(L<maxLv()&&c&&has(c)){pay(c);SND.play('upgrade');addSp(b,c);b.l=L+1;refresh();save();openInfo(i)}return}
   if(act==='blall'){const i=+a.dataset.i,L=(S.b[i].l||1)+1;if(L>maxLv())return;const ch=beltChain(i),c=chainCost(ch,L);if(has(c)){pay(c);SND.play('upgrade');let n=0;for(const j of ch){let up=0;while((S.b[j].l||1)<L){const lj=S.b[j].l||1;addSp(S.b[j],BCOST[lj]);S.b[j].l=lj+1;up=1}n+=up}refresh();save();toast(n+' Bandfelder auf Stufe '+L+' verbessert.');openInfo(i)}return}
-  if(act==='up'){const i=+a.dataset.i,b=S.b[i],c=upC(B[b.k],b.l);if(has(c)){pay(c);SND.play('upgrade');addSp(b,c);b.l++;refresh();save();if(upMode&&i!==BASE){const n=upCount();toast(n?`Stufe ${b.l}! Noch ${n} Gebäude auf Stufe ${upState().L}.`:`Stufe ${b.l}!`)}openInfo(i)}else{SND.play('err');toast('Dafür fehlen dir noch Rohstoffe.')}return}
+  if(act==='up'){const i=+a.dataset.i,b=S.b[i],c=upC(B[b.k],b.l);if(has(c)){pay(c);SND.play('upgrade');addSp(b,c);b.l++;refresh();save();if(upMode&&i!==BASE){const n=upCount();toast(n?`Stufe ${b.l}! Noch ${n} Verbesserungen machbar.`:`Stufe ${b.l}! Für weitere Verbesserungen fehlen dir gerade Rohstoffe.`)}openInfo(i)}else{SND.play('err');toast('Dafür fehlen dir noch Rohstoffe.')}return}
   if(act==='nextup')return nextUp();
   if(act==='del'){SND.play('demolish');const i=+a.dataset.i,b=S.b[i];give(lvC(b));delete S.b[i];closeSheet();refresh();save();return}
   if(act==='re'){const m=+a.dataset.n;if(reinforce(m)){toast(`${m} Drohnen fliegen hinterher.`);refresh();save()}else toast('Zu spät, die kommen nicht mehr rechtzeitig an.');closeSheet();return}
