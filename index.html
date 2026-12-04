@@ -23,9 +23,9 @@
 #splash.out{opacity:0;pointer-events:none}
 .dsend{pointer-events:auto;display:block;margin:4px 0;font-size:14px;padding:8px 12px;background:#1b6f86;border:1px solid #5ad8ff;color:#fff}.dsend.on{background:#5ad8ff;color:#082028;animation:dsP 1s infinite alternate}@keyframes dsP{to{box-shadow:0 0 14px #5ad8ff}}
 #splash .sp-in{transition:transform 1.8s cubic-bezier(.5,0,.2,1),filter 1.6s}#splash.out .sp-in{transform:scale(1.12);filter:blur(6px)}
-.sp-bar{position:absolute;left:50%;bottom:9vh;width:min(46vw,220px);height:3px;margin-left:calc(min(46vw,220px)/-2);border-radius:2px;background:#ffffff14;overflow:hidden;opacity:0;animation:spF .8s 1.2s forwards}.sp-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3fd6c4,#ff8a3d);animation:spLoad 6.2s 1.2s cubic-bezier(.4,0,.3,1) forwards}@keyframes spLoad{to{width:100%}}
+.sp-bar{position:absolute;left:50%;bottom:9vh;width:min(46vw,220px);height:3px;margin-left:calc(min(46vw,220px)/-2);border-radius:2px;background:#ffffff14;overflow:hidden;opacity:0;animation:spF .8s 1.2s forwards}.sp-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3fd6c4,#ff8a3d);animation:spLoad 12.6s 1.2s cubic-bezier(.4,0,.3,1) forwards}@keyframes spLoad{to{width:100%}}
 .mapbox,.hud{transition:transform 2.2s cubic-bezier(.2,.7,.2,1),filter 2s ease-out,opacity 1.6s ease-out}body.intro .mapbox{transform:scale(1.14);filter:blur(5px) brightness(.35)}body.intro .hud{transform:translateY(-24px);opacity:0}
-.sp-in{display:flex;flex-direction:column;align-items:center;text-align:center}
+.sp-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}.sp-a{transition:opacity 1.2s ease-in-out,transform 1.4s ease-in-out}#splash.b .sp-a{opacity:0;transform:scale(.94)}.sp-b{opacity:0;pointer-events:none}#splash.b .sp-b{opacity:1;transition:opacity 1.2s .5s ease-out}.sp-logo{width:min(52vmin,280px);height:min(52vmin,280px);transform:scale(.82) rotate(-25deg);opacity:0;filter:drop-shadow(0 0 30px #ff8a3d44)}#splash.b .sp-logo{transform:none;opacity:1;transition:transform 1.8s .5s cubic-bezier(.2,.8,.2,1),opacity 1.2s .5s}.sp-tag{font-size:min(3.4vmin,16px);color:#f7e8dcaa;letter-spacing:.25em;margin-top:1.4vmin;opacity:0}#splash.b .sp-tag{opacity:1;transition:opacity 1s 2s}
 .sp-emb{width:min(26vmin,140px);height:min(26vmin,140px);filter:drop-shadow(0 0 18px #3fd6c466)}
 .sp-hex{stroke-dasharray:330;stroke-dashoffset:330;animation:spDraw 1.6s .3s ease-in-out forwards}
 .sp-j{stroke-dasharray:120;stroke-dashoffset:120;animation:spDraw 1.1s 1.2s ease-in-out forwards}
@@ -33,10 +33,10 @@
 .sp-t{margin-top:2vmin;font-size:min(9vmin,52px);font-weight:700;letter-spacing:.6em;color:#f7e8dc;opacity:0;animation:spT 1.8s 1.9s cubic-bezier(.2,.7,.2,1) forwards;text-shadow:0 0 20px #3fd6c455}
 .sp-s{font-size:min(3.4vmin,18px);color:#3fd6c4;opacity:0;animation:spF 1s 2.9s ease-out forwards;margin-top:.6vmin}
 .sp-p{font-size:min(2.6vmin,14px);color:var(--mute);opacity:0;animation:spF .9s 3.9s ease-out forwards;margin-top:3vmin}
-.sp-g{font-size:min(5vmin,28px);font-weight:700;color:#ff8a3d;letter-spacing:.12em;opacity:0;animation:spF 1.2s 4.5s ease-out forwards}
+.sp-g{margin-top:3vmin;font-size:min(9vmin,50px);font-weight:800;letter-spacing:.14em;background:linear-gradient(180deg,#ffd08a,#ff8a3d 55%,#c4522a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #3a120a) drop-shadow(0 0 18px #ff8a3d55);opacity:0;transform:translateY(14px)}#splash.b .sp-g{opacity:1;transform:none;transition:opacity 1.2s 1.2s,transform 1.4s 1.2s cubic-bezier(.2,.8,.2,1)}
 @keyframes spDraw{to{stroke-dashoffset:0}}@keyframes spRun{to{opacity:1;transform:none}}
 @keyframes spT{from{opacity:0;letter-spacing:.9em}to{opacity:1;letter-spacing:.18em}}@keyframes spF{to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.sp-hex,.sp-j{stroke-dashoffset:0;animation:none}.sp-r,.sp-t,.sp-s,.sp-p,.sp-g{opacity:1;animation:none}}
+@media(prefers-reduced-motion:reduce){.sp-hex,.sp-j{stroke-dashoffset:0;animation:none}.sp-r,.sp-t,.sp-s,.sp-p{opacity:1;animation:none}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Chakra Petch",system-ui,sans-serif;overflow:hidden;height:100vh;height:100dvh;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit}
@@ -265,12 +265,37 @@ body.tx .silo::before,body.tx .silo::after{top:18%;bottom:18%;width:38%}body.tx 
 </defs>
 </svg>
 
-<div id="splash" aria-label="Jnnyrunner Studios"><div class="sp-in">
+<div id="splash" aria-label="Jnnyrunner Studios"><div class="sp-in sp-a">
 <svg class="sp-emb" viewBox="0 0 120 120"><defs><linearGradient id="spg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7ff7ea"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient></defs>
 <polygon class="sp-hex" points="60,6 107,33 107,87 60,114 13,87 13,33" fill="none" stroke="url(#spg)" stroke-width="5"/>
 <path class="sp-j" d="M72 30 V74 Q72 90 56 90 Q42 90 40 78" fill="none" stroke="#f7e8dc" stroke-width="9" stroke-linecap="round"/>
 <path class="sp-r" d="M30 46 H52 M24 58 H48 M30 70 H44" stroke="#ff8a3d" stroke-width="5" stroke-linecap="round"/></svg>
-<div class="sp-t">JNNYRUNNER</div><div class="sp-s">S T U D I O S</div><div class="sp-p">präsentiert</div><div class="sp-g">PLANETENWERK</div></div><div class="sp-bar"><i></i></div></div>
+<div class="sp-t">JNNYRUNNER</div><div class="sp-s">S T U D I O S</div><div class="sp-p">präsentiert</div></div><div class="sp-in sp-b"><svg class="sp-logo" viewBox="0 0 512 512"><defs>
+<linearGradient id="lgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9ffcf2"/><stop offset=".45" stop-color="#3fd6c4"/><stop offset="1" stop-color="#14606e"/></linearGradient>
+<radialGradient id="lgSky" cx=".5" cy=".78" r=".75"><stop offset="0" stop-color="#ffb066"/><stop offset=".28" stop-color="#e0603a"/><stop offset=".55" stop-color="#5a1c2c"/><stop offset="1" stop-color="#140a18"/></radialGradient>
+<radialGradient id="lgMars" cx=".42" cy=".08" r=".7"><stop offset="0" stop-color="#ff9a5a"/><stop offset=".35" stop-color="#c4522a"/><stop offset="1" stop-color="#3a120a"/></radialGradient>
+<radialGradient id="lgMoon" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#fff6ea"/><stop offset="1" stop-color="#c9b8a6"/></radialGradient>
+<clipPath id="lgC"><circle cx="256" cy="256" r="176"/></clipPath>
+<filter id="lgSh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity=".55"/></filter>
+</defs>
+<g filter="url(#lgSh)"><path d="M256.0,66.0 L269.4,42.4 L299.9,46.5 L306.5,72.8 L338.4,84.8 L360.8,69.4 L386.4,86.3 L381.0,112.9 L404.5,137.5 L431.4,133.3 L447.1,159.7 L430.7,181.3 L441.2,213.7 L467.2,221.6 L470.0,252.2 L445.8,264.5 L441.2,298.3 L461.2,316.6 L450.4,345.4 L423.3,346.0 L404.5,374.5 L414.6,399.7 L392.4,420.9 L367.7,409.7 L338.4,427.2 L336.6,454.3 L307.4,463.7 L289.9,442.9 L256.0,446.0 L242.6,469.6 L212.1,465.5 L205.5,439.2 L173.6,427.2 L151.2,442.6 L125.6,425.7 L131.0,399.1 L107.5,374.5 L80.6,378.7 L64.9,352.3 L81.3,330.7 L70.8,298.3 L44.8,290.4 L42.0,259.8 L66.2,247.5 L70.8,213.7 L50.8,195.4 L61.6,166.6 L88.7,166.0 L107.5,137.5 L97.4,112.3 L119.6,91.1 L144.3,102.3 L173.6,84.8 L175.4,57.7 L204.6,48.3 L222.1,69.1 Z" fill="url(#lgG)"/><circle cx="256" cy="256" r="184" fill="#0d1a1f"/></g>
+<path d="M256.0,66.0 L269.4,42.4 L299.9,46.5 L306.5,72.8 L338.4,84.8 L360.8,69.4 L386.4,86.3 L381.0,112.9 L404.5,137.5 L431.4,133.3 L447.1,159.7 L430.7,181.3 L441.2,213.7 L467.2,221.6 L470.0,252.2 L445.8,264.5 L441.2,298.3 L461.2,316.6 L450.4,345.4 L423.3,346.0 L404.5,374.5 L414.6,399.7 L392.4,420.9 L367.7,409.7 L338.4,427.2 L336.6,454.3 L307.4,463.7 L289.9,442.9 L256.0,446.0 L242.6,469.6 L212.1,465.5 L205.5,439.2 L173.6,427.2 L151.2,442.6 L125.6,425.7 L131.0,399.1 L107.5,374.5 L80.6,378.7 L64.9,352.3 L81.3,330.7 L70.8,298.3 L44.8,290.4 L42.0,259.8 L66.2,247.5 L70.8,213.7 L50.8,195.4 L61.6,166.6 L88.7,166.0 L107.5,137.5 L97.4,112.3 L119.6,91.1 L144.3,102.3 L173.6,84.8 L175.4,57.7 L204.6,48.3 L222.1,69.1 Z" fill="none" stroke="#ffffff55" stroke-width="2"/>
+<g clip-path="url(#lgC)">
+<rect x="60" y="60" width="392" height="392" fill="url(#lgSky)"/>
+<circle cx="211" cy="139" r="2.2" fill="#fff" opacity="0.38"/><circle cx="350" cy="128" r="2.2" fill="#fff" opacity="0.38"/><circle cx="262" cy="117" r="1.6" fill="#fff" opacity="0.58"/><circle cx="187" cy="215" r="1.2" fill="#fff" opacity="0.80"/><circle cx="155" cy="152" r="2.2" fill="#fff" opacity="0.67"/><circle cx="137" cy="221" r="1.2" fill="#fff" opacity="0.89"/><circle cx="133" cy="273" r="1.6" fill="#fff" opacity="0.58"/><circle cx="271" cy="218" r="2.2" fill="#fff" opacity="0.80"/><circle cx="171" cy="221" r="2.2" fill="#fff" opacity="0.45"/><circle cx="147" cy="245" r="2.2" fill="#fff" opacity="0.38"/><circle cx="178" cy="239" r="1.6" fill="#fff" opacity="0.78"/><circle cx="250" cy="285" r="1.6" fill="#fff" opacity="0.51"/><circle cx="342" cy="243" r="1.2" fill="#fff" opacity="0.40"/><circle cx="204" cy="204" r="1.6" fill="#fff" opacity="0.75"/><circle cx="201" cy="296" r="1.2" fill="#fff" opacity="0.63"/><circle cx="166" cy="175" r="1.6" fill="#fff" opacity="0.58"/><circle cx="389" cy="125" r="2.2" fill="#fff" opacity="0.67"/><circle cx="365" cy="170" r="2.2" fill="#fff" opacity="0.54"/><circle cx="259" cy="261" r="1.2" fill="#fff" opacity="0.81"/><circle cx="385" cy="200" r="2.2" fill="#fff" opacity="0.39"/><circle cx="325" cy="169" r="2.2" fill="#fff" opacity="0.90"/><circle cx="350" cy="164" r="1.6" fill="#fff" opacity="0.84"/><circle cx="217" cy="289" r="1.6" fill="#fff" opacity="0.44"/><circle cx="153" cy="121" r="1.6" fill="#fff" opacity="0.42"/><circle cx="189" cy="184" r="1.6" fill="#fff" opacity="0.39"/><circle cx="246" cy="214" r="1.2" fill="#fff" opacity="0.80"/>
+<circle cx="338" cy="168" r="24" fill="url(#lgMoon)"/><circle cx="330" cy="162" r="5" fill="#0002"/><circle cx="345" cy="176" r="3.5" fill="#0002"/>
+<g fill="#e4dcd4" opacity=".5"><circle cx="207" cy="288" r="9"/><circle cx="214" cy="272" r="13"/><circle cx="228" cy="256" r="17"/><circle cx="248" cy="242" r="20"/><circle cx="272" cy="234" r="15"/></g>
+<g fill="#e4dcd4" opacity=".4"><circle cx="316" cy="268" r="9"/><circle cx="324" cy="252" r="12"/><circle cx="338" cy="240" r="11"/></g>
+<circle cx="256" cy="620" r="260" fill="url(#lgMars)"/>
+<circle cx="256" cy="620" r="259" fill="none" stroke="#ffc08a" stroke-width="3" opacity=".75"/>
+<g fill="#1a0c10">
+<path d="M150,392 L150,330 L180,330 L180,312 L200,312 L200,300 L212,300 L212,340 L240,322 L240,340 L268,322 L268,340 L296,322 L296,300 L308,300 L308,282 L322,282 L322,330 L352,330 L352,392 L150,392 Z"/>
+</g>
+<g fill="#5ff0e0"><rect x="158" y="340" width="7" height="7"/><rect x="169" y="340" width="7" height="7"/><rect x="250" y="348" width="7" height="7"/><rect x="278" y="348" width="7" height="7"/><rect x="330" y="340" width="7" height="7"/><rect x="341" y="340" width="7" height="7"/><rect x="200" y="320" width="6" height="6" fill="#ffb347"/><rect x="310" y="296" width="6" height="6" fill="#ffb347"/></g>
+<circle cx="190" cy="430" r="9" fill="#2a0e08" opacity=".5"/><circle cx="320" cy="440" r="14" fill="#2a0e08" opacity=".45"/><circle cx="250" cy="410" r="6" fill="#2a0e08" opacity=".5"/>
+</g>
+<circle cx="256" cy="256" r="176" fill="none" stroke="#3fd6c4" stroke-width="4"/>
+<circle cx="256" cy="256" r="182" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="3"/></svg><div class="sp-g">PLANETENWERK</div><div class="sp-tag">Baue · Verteidige · Erobere</div></div><div class="sp-bar"><i></i></div></div>
 <div class="mapbox"><div class="mapwrap" id="mapwrap"><div class="map" id="map"></div></div><div class="vig"></div></div>
 <div class="hud">
   <div class="hl">
@@ -1999,7 +2024,7 @@ if(!/claude\.ai$/.test(location.hostname)&&(location.protocol==='https:'||locati
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(reg=>{reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)toast('Neue Version geladen! Beim nächsten Start ist sie aktiv.')})})}).catch(()=>{})}catch(e){}}
 let instEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});addEventListener('appinstalled',()=>{instEv=null;toast('Planetenwerk ist installiert! Du findest es jetzt in deiner App-Liste.')});
 const isApp=()=>matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
-{const sp=$('splash'),t0=Date.now(),done=()=>{if(!sp||sp.classList.contains('out'))return;sp.classList.add('out');setTimeout(()=>document.body.classList.remove('intro'),350);setTimeout(()=>sp.remove(),1900)};if(sp){document.body.classList.add('intro');sp.addEventListener("click",()=>{if(Date.now()-t0>3500)done()});setTimeout(done,7600)}}
+{const sp=$('splash'),t0=Date.now();let tb=0,tD=0;const done=()=>{if(!sp||sp.classList.contains('out'))return;clearTimeout(tD);sp.classList.add('out');setTimeout(()=>document.body.classList.remove('intro'),350);setTimeout(()=>sp.remove(),1900)};const toB=()=>{if(!sp||tb)return;tb=Date.now();sp.classList.add('b');tD=setTimeout(done,6000)};if(sp){document.body.classList.add('intro');sp.addEventListener("click",()=>{if(!tb){if(Date.now()-t0>3000)toB()}else if(Date.now()-tb>2500)done()});setTimeout(toB,8000)}}
 try{GFX.build()}catch(e){}try{BLD.build()}catch(e){}try{ITM.build()}catch(e){}
 initSlots();S=null;openSlot(cur,true);setTs(ts);fit();home();setTimeout(()=>{fit();home()},300);
 let last=performance.now(),acc=0,uiT=0,saveT=0,rotT=0,rotA=0;
